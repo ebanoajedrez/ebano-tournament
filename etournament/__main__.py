@@ -8,7 +8,7 @@ import webbrowser
 
 import uvicorn
 
-from . import APP_NAME, __version__, db, web
+from . import APP_NAME, __version__, db, publish, web
 
 
 def _preparar_salida() -> None:
@@ -35,6 +35,16 @@ def main() -> None:
     _preparar_salida()
     try:
         db.init_db()
+        # los enlaces públicos son temporales: al arrancar la app ya no hay túnel activo
+        try:
+            with db.connect() as conn:
+                conn.execute("UPDATE tournaments SET public_url=''")
+        except Exception:
+            pass
+        try:
+            publish.kill_orphan_cloudflared(args.port)
+        except Exception:
+            pass
         web.SERVER_PORT = args.port
         url = f"http://127.0.0.1:{args.port}/admin"
         print(f"\n  {APP_NAME} {__version__}")

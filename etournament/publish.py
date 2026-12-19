@@ -98,6 +98,8 @@ def start_tunnel(port: int) -> str:
         cur = _tunnels.get(port)
         if cur and cur.get("proc") and cur["proc"].poll() is None and cur.get("url"):
             return cur["url"]
+    # limpia túneles antiguos de este mismo puerto antes de abrir uno nuevo
+    _kill_orphan_cloudflared(port)
     exe = ensure_cloudflared()
     proc = subprocess.Popen(
         [str(exe), "tunnel", "--url", f"http://127.0.0.1:{port}", "--no-autoupdate"],
@@ -137,3 +139,44 @@ def stop_tunnel(port: int) -> None:
         t = _tunnels.pop(port, None)
     if t and t.get("proc") and t["proc"].poll() is None:
         t["proc"].terminate()
+
+
+def stop_all() -> None:
+    with _tunnel_lock:
+        ports = list(_tunnels.keys())
+    for p in ports:
+        stop_tunnel(p)
+
+
+import atexit as _atexit
+
+_atexit.register(stop_all)
+
+
+def _kill_orphan_cloudflared(port: int) -> int:
+    """Mata procesos cloudflared huérfanos de arranques anteriores de la app para este puerto."""
+    killed = 0
+    marker = f"--url http://127.0.0.1:{port}"
+    try:
+        if platform.system() == "Linux":
+            proc = Path("/proc")
+            for d in proc.iterdir():
+                if not d.name.isdigit():
+                    continue
+                try:
+                    cmd = (d / "cmdline").read_bytes().replace(b"\x00", b" ").decode("utf-8", "ignore")
+                except Exception:
+                    continue
+                if "cloudflared" in cmd and "tunnel" in cmd and marker in cmd:
+                    try:
+                        os.kill(int(d.name), 15)
+                        killed += 1
+                    except Exception:
+                        pass
+        elif platform.system() == "Windows":
+            # No hay forma sencilla sin dependencias: se cierran los cloudflared del usuario
+            subprocess.run(["taskkill", "/F", "/IM", "cloudflared.exe"], capture_output=True)
+    except Exception:
+        pass
+    return killed
+
