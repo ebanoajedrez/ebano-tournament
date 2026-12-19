@@ -30,7 +30,19 @@
   </div>
 
   <div class="field-row">
-    <div class="field"><label for="time_control">Ritmo de juego</label><input type="text" id="time_control" name="time_control" placeholder="Ej.: 10+5, 90+30, 5 minutos"></div>
+    <div class="field">
+      <label for="rhythm">Ritmo de juego</label>
+      <select id="rhythm" name="rhythm">
+        {% for key, lab, field, elolab in rhythms %}
+        <option value="{{ key }}">{{ lab }}</option>
+        {% endfor %}
+      </select>
+      <p class="muted small" style="margin:4px 0 0">El orden inicial y los desempates de Elo se calculan con el <b>Elo del ritmo</b> que elijas (clásico, rápido o blitz).</p>
+    </div>
+    <div class="field"><label for="time_control">Detalle del ritmo <span class="muted">(opcional)</span></label><input type="text" id="time_control" name="time_control" placeholder="Ej.: 90+30, 10+5, 3+2, 5 minutos"></div>
+  </div>
+
+  <div class="field-row">
     <div class="field">
       <label for="rounds">Número de rondas <span class="muted">(suizo)</span></label>
       <input type="number" id="rounds" name="rounds" value="7" min="1" max="23">
@@ -47,11 +59,11 @@
   </div>
 
   <div class="field" id="suizo-opts">
-    <label>Color del jugador nº 1 (dorsal 1) en la ronda 1</label>
-    <div class="row">
-      <label class="check"><input type="radio" name="initial_color" value="white" checked> <span>Blancas</span></label>
-      <label class="check"><input type="radio" name="initial_color" value="black"> <span>Negras</span></label>
-    </div>
+    <label for="initial_color">Color del jugador nº 1 (dorsal 1) en la ronda 1</label>
+    <select id="initial_color" name="initial_color" style="max-width:240px">
+      <option value="white">Blancas</option>
+      <option value="black">Negras</option>
+    </select>
     <p class="muted small">El reglamento FIDE deja elegir o sortear; el resto de colores los asigna el sistema holandés.</p>
   </div>
 
@@ -61,16 +73,22 @@
   </div>
 
   <div class="field">
-    <label>Desempates (se aplican en este orden)</label>
-    <div class="grid two">
-      {% for tb in tb_order %}
-      <label class="check">
-        <input type="checkbox" name="tiebreaks_sel" value="{{ tb }}" {% if tb in default_tbs %}checked{% endif %}>
-        <span>{{ tb_labels[tb] }}</span>
-      </label>
+    <label>Desempates (en orden: 1.º, 2.º, 3.º…)</label>
+    <div class="field-row three">
+      {% for i in range(5) %}
+      <div class="field" style="margin-bottom:6px">
+        <label for="tb{{ i + 1 }}">{{ i + 1 }}.º desempate</label>
+        <select id="tb{{ i + 1 }}" name="tb{{ i + 1 }}">
+          <option value="">— (ninguno) —</option>
+          {% for tb in tb_order %}
+          <option value="{{ tb }}" {% if i < tb_sel|length and tb_sel[i] == tb %}selected{% endif %}>{{ tb_labels[tb] }}</option>
+          {% endfor %}
+        </select>
+      </div>
       {% endfor %}
     </div>
-    <p class="muted small">Recomendado para suizo de club: Buchholz Cut-1, Buchholz, Sonneborn-Berger, Encuentro directo y Victorias con negras.
+    <p class="muted small">El 1.º se aplica primero; si queda empate, el 2.º, y así sucesivamente.
+      Recomendado suizo de club: 1.º Buchholz Cut-1, 2.º Buchholz, 3.º Sonneborn-Berger, 4.º Encuentro directo, 5.º Victorias con negras.
       En liga no se usa Buchholz: elige Encuentro directo, Sonneborn-Berger, Victorias…</p>
   </div>
 

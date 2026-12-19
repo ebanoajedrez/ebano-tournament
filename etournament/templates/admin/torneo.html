@@ -21,7 +21,7 @@
       {% elif t.rounds %}<span>{{ t.rounds }} rondas</span>
       {% elif league_total %}<span>{{ league_total }} rondas (liga)</span>{% endif %}
       {% if t.start_date %}<span>{{ t.start_date }}{% if t.end_date and t.end_date != t.start_date %} → {{ t.end_date }}{% endif %}</span>{% endif %}
-      {% if t.time_control %}<span>{{ t.time_control }}</span>{% endif %}
+      <span>{{ rhythm_label(t.rhythm) }}{% if t.time_control %} · {{ t.time_control }}{% endif %}</span>
       {% if t.venue %}<span>{{ t.venue }}{% if t.city %}, {{ t.city }}{% endif %}</span>{% endif %}
     </div>
   </div>

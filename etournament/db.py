@@ -9,6 +9,8 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 
+from . import ratings
+
 def _default_data_dir() -> Path:
     if os.environ.get("EBANO_DATA"):
         return Path(os.environ["EBANO_DATA"])
@@ -35,6 +37,7 @@ CREATE TABLE IF NOT EXISTS tournaments (
   venue TEXT DEFAULT '',
   city TEXT DEFAULT '',
   time_control TEXT DEFAULT '',
+  rhythm TEXT NOT NULL DEFAULT 'clasico',
   rounds_info TEXT DEFAULT '',
   points_win REAL NOT NULL DEFAULT 1.0,
   points_draw REAL NOT NULL DEFAULT 0.5,
@@ -123,6 +126,10 @@ def connect() -> sqlite3.Connection:
 def init_db() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA)
+        # migraciones ligeras para bases de datos creadas con versiones anteriores
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(tournaments)")}
+        if "rhythm" not in cols:
+            conn.execute("ALTER TABLE tournaments ADD COLUMN rhythm TEXT NOT NULL DEFAULT 'clasico'")
 
 
 def row_to_dict(row) -> dict:
@@ -147,6 +154,7 @@ def create_tournament(data: dict) -> int:
         "venue": data.get("venue", ""),
         "city": data.get("city", ""),
         "time_control": data.get("time_control", ""),
+        "rhythm": data.get("rhythm") if data.get("rhythm") in ratings.BY_KEY else "clasico",
         "rounds_info": data.get("rounds_info", ""),
         "points_win": float(data.get("points_win") or 1.0),
         "points_draw": float(data.get("points_draw") if data.get("points_draw") not in (None, "") else 0.5),
@@ -278,8 +286,8 @@ def delete_entry(eid: int) -> None:
         conn.execute("DELETE FROM entries WHERE id=?", (eid,))
 
 
-def entry_sort_key(e: dict):
-    rating = e.get("rating") or 0
+def entry_sort_key(e: dict, rhythm: str = "clasico"):
+    rating = ratings.elo_de(e, rhythm)
     return (
         0 if rating > 0 else 1,
         -rating,
@@ -289,9 +297,11 @@ def entry_sort_key(e: dict):
 
 
 def assign_tpns(tid: int) -> None:
-    """Orden inicial FIDE: Elo, título, alfabético. Numera los TPN 1..n."""
+    """Orden inicial FIDE: Elo (del ritmo del torneo), título, alfabético. Numera los TPN 1..n."""
+    t = get_tournament(tid)
+    rhythm = (t or {}).get("rhythm") or "clasico"
     entries = list_entries(tid)
-    entries.sort(key=entry_sort_key)
+    entries.sort(key=lambda e: entry_sort_key(e, rhythm))
     with connect() as conn:
         for i, e in enumerate(entries, start=1):
             conn.execute("UPDATE entries SET tpn=? WHERE id=?", (i, e["id"]))

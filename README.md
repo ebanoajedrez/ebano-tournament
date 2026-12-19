@@ -20,8 +20,9 @@ Opciones: `./arrancar.sh --port 9000 --no-browser`.
 
 ## Qué hace ya (v0.1)
 
-- **Torneo nuevo** con asistente: tipo (suizo / liga), fechas, lugar, ciudad, ritmo,
-  número de rondas, horario, color inicial, desempates y puntuación.
+- **Torneo nuevo** con asistente: tipo (suizo / liga), fechas, lugar, ciudad, ritmo
+  (Clásico / Rápido / Blitz / Bala, que fija el Elo que se usa), número de rondas, horario,
+  color inicial (lista blancas/negras), desempates en 5 cajas ordenadas y puntuación.
 - **Jugadores**: buscador FIDE por *apellidos y nombre* (autocompleta nombre, ID, federación,
   títulos, Elo clásico/rápido/blitz y año de nacimiento, con caché local); alta manual;
   club; pagado; presentado; retiradas; byes por ronda (½ punto / 0 puntos).

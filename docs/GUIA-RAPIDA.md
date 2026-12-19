@@ -3,9 +3,14 @@
 ## 1. Crear el torneo
 *Administración → + Nuevo torneo*. El asistente pide:
 - **Nombre** y **tipo**: *Suizo* (emparejamiento FIDE holandés) o *Liga* (todos contra todos).
-- **Fechas**, lugar, ciudad, **ritmo** y **rondas** (en liga se calculan solas: n−1, o n si son impares; marca *doble vuelta* para ida y vuelta).
-- **Color del nº 1** en la ronda 1 (blancas o negras).
-- **Desempates**: marca los que quieras; se aplican en el orden de la lista. Recomendado suizo de club: BH Cut-1, BH, Sonneborn-Berger, Encuentro directo, Victorias con negras. En liga no se usa Buchholz: deja Encuentro directo, Sonneborn-Berger, Victorias…
+- **Fechas**, lugar, ciudad, **ritmo** (Clásico / Rápido / Blitz / Bala) y **detalle** del ritmo (90+30, 10+5…).
+  Del ritmo elegido depende el **Elo que se usa** para ordenar a los jugadores y para los desempates de Elo
+  (clásico → Elo clásico; rápido → Elo rápido; blitz/bala → Elo blitz; si no tiene ese Elo se usa el clásico).
+- **Rondas** (en liga se calculan solas: n−1, o n si son impares; marca *doble vuelta* para ida y vuelta).
+- **Color del nº 1** en la ronda 1: se elige en la lista (Blancas / Negras).
+- **Desempates**: cinco cajas en orden (1.º, 2.º, 3.º, 4.º, 5.º). El 1.º se aplica primero; si sigue el empate, el 2.º, etc.
+  Recomendado suizo de club: 1.º Buchholz Cut-1, 2.º Buchholz, 3.º Sonneborn-Berger, 4.º Encuentro directo, 5.º Victorias con negras.
+  En liga no se usa Buchholz: elige Encuentro directo, Sonneborn-Berger, Victorias…
 - Opcional: horario de cada ronda (una línea por ronda; sale en la página pública).
 
 ## 2. Inscribir jugadores

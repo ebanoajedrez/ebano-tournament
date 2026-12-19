@@ -20,13 +20,17 @@ def client(tmp_path, monkeypatch):
     return TestClient(web.app, follow_redirects=True)
 
 
-def _crear_torneo(client, tipo="suizo", rounds="3"):
-    r = client.post("/admin/nuevo", data={
+def _crear_torneo(client, tipo="suizo", rounds="3", rhythm="clasico", tbs=None):
+    tbs = tbs if tbs is not None else ["BH-C1", "BH", "SB", "DE"]
+    data = {
         "name": "Torneo de Prueba", "type": tipo, "rounds": rounds, "start_date": "2026-12-19",
         "end_date": "2026-12-19", "venue": "Club Ébano", "city": "Tenerife", "time_control": "10+5",
-        "initial_color": "white", "tiebreaks_sel": ["BH-C1", "BH", "SB", "DE"],
+        "rhythm": rhythm, "initial_color": "white",
         "double_round": "", "league_bye_points": "0", "bye_points": "1",
-    })
+    }
+    for i, tb in enumerate(tbs, start=1):
+        data[f"tb{i}"] = tb
+    r = client.post("/admin/nuevo", data=data)
     assert r.status_code == 200
     m = re.search(r"/admin/torneo/(\d+)/jugadores", str(r.url))
     assert m, r.text[:500]
@@ -157,6 +161,47 @@ def test_bye_solicitado_y_retirada(client):
     client.post(f"/admin/torneo/{tid}/emparejar")
     rows2 = db.list_pairings(tid, 2)
     assert all(e1["id"] not in (p["white_id"], p["black_id"]) for p in rows2)
+
+
+def test_ritmo_ordena_por_elo_del_ritmo(client):
+    # torneo rápido: manda el Elo rápido, no el clásico
+    tid = _crear_torneo(client, "suizo", "3", rhythm="rapido", tbs=["SB", "BH"])
+    t = db.get_tournament(tid)
+    assert t["rhythm"] == "rapido"
+    assert db.tournament_tiebreaks(t) == ["SB", "BH"]  # orden de las cajas
+    _add_player(client, tid, "CLASICO, Alto", "2200", rating_rapid="1500")
+    _add_player(client, tid, "RAPIDO, Alto", "1600", rating_rapid="2100")
+    entries = {e["name"]: e for e in db.list_entries(tid)}
+    assert entries["RAPIDO, Alto"]["tpn"] == 1
+    assert entries["CLASICO, Alto"]["tpn"] == 2
+    # la página de jugadores muestra el Elo del ritmo
+    r = client.get(f"/admin/torneo/{tid}/jugadores")
+    assert "Elo rápido" in r.text and "2100" in r.text
+    # clasificación pública carga con el Elo del ritmo
+    token = t["token"]
+    assert client.get(f"/p/{token}/clasificacion").status_code == 200
+    assert client.get(f"/p/{token}/jugadores").status_code == 200
+
+
+def test_editar_ritmo_y_desempates(client):
+    tid = _crear_torneo(client, "suizo", "3", rhythm="clasico", tbs=["BH", "SB"])
+    _add_player(client, tid, "UNO, Jugador", "2000", rating_rapid="1700")
+    _add_player(client, tid, "DOS, Jugador", "1800", rating_rapid="1900")
+    # el clásico manda: UNO es dorsal 1
+    e = {x["name"]: x for x in db.list_entries(tid)}
+    assert e["UNO, Jugador"]["tpn"] == 1
+    r = client.post(f"/admin/torneo/{tid}/editar", data={
+        "name": "Torneo de Prueba", "type": "suizo", "rounds": "3", "rhythm": "rapido",
+        "start_date": "2026-12-19", "end_date": "2026-12-19", "venue": "", "city": "",
+        "time_control": "10+5", "initial_color": "black", "tb1": "DE", "tb2": "BH-C1", "tb3": "",
+        "tb4": "", "tb5": "",
+    })
+    assert r.status_code == 200
+    t = db.get_tournament(tid)
+    assert t["rhythm"] == "rapido" and t["initial_color"] == "black"
+    assert db.tournament_tiebreaks(t) == ["DE", "BH-C1"]
+    e = {x["name"]: x for x in db.list_entries(tid)}
+    assert e["DOS, Jugador"]["tpn"] == 1  # ahora manda el Elo rápido
 
 
 def test_parse_fide_html():

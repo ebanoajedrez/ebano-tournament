@@ -12,7 +12,7 @@
 <div class="hero">
   <span class="pill">{{ entries|length }} inscritos</span>
   <h1>{{ t.name }}</h1>
-  <div class="meta"><span>Jugadores inscritos</span>{% if t.time_control %}<span>⏱ {{ t.time_control }}</span>{% endif %}</div>
+  <div class="meta"><span>Jugadores inscritos</span><span>⏱ {{ rhythm_label(t.rhythm) }}{% if t.time_control %} · {{ t.time_control }}{% endif %}</span></div>
 </div>
 
 {% include "public/_tabs.html" %}

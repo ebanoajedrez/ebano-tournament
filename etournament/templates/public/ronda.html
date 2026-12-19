@@ -10,7 +10,7 @@
 {% set tab = 'rondas' %}
 
 <div class="hero">
-  <span class="pill">{{ 'Suizo' if t.type == 'suizo' else 'Liga' }}{% if total_rounds %} · ronda {{ n }} de {{ total_rounds }}{% else %} · ronda {{ n }}{% endif %}</span>
+  <span class="pill">{{ 'Suizo' if t.type == 'suizo' else 'Liga' }} · {{ rhythm_label(t.rhythm) }}{% if total_rounds %} · ronda {{ n }} de {{ total_rounds }}{% else %} · ronda {{ n }}{% endif %}</span>
   <h1>{{ t.name }}</h1>
   <div class="meta"><span>Emparejamientos y resultados de la ronda {{ n }}</span></div>
 </div>

@@ -23,11 +23,22 @@
     <div class="field"><label for="city">Ciudad</label><input type="text" id="city" name="city" value="{{ t.city }}"></div>
   </div>
   <div class="field-row">
-    <div class="field"><label for="time_control">Ritmo de juego</label><input type="text" id="time_control" name="time_control" value="{{ t.time_control }}"></div>
-    {% if t.type == 'suizo' %}
-    <div class="field"><label for="rounds">Número de rondas</label><input type="number" id="rounds" name="rounds" value="{{ t.rounds }}" min="1" max="23" {% if t.current_round %}disabled{% endif %}></div>
-    {% endif %}
+    <div class="field">
+      <label for="rhythm">Ritmo de juego</label>
+      <select id="rhythm" name="rhythm">
+        {% for key, lab, field, elolab in rhythms %}
+        <option value="{{ key }}" {% if t.rhythm == key %}selected{% endif %}>{{ lab }}</option>
+        {% endfor %}
+      </select>
+      <p class="muted small" style="margin:4px 0 0">Cambiarlo antes de empezar reordena los dorsales con el Elo del ritmo.</p>
+    </div>
+    <div class="field"><label for="time_control">Detalle del ritmo <span class="muted">(opcional)</span></label><input type="text" id="time_control" name="time_control" value="{{ t.time_control }}"></div>
   </div>
+  {% if t.type == 'suizo' %}
+  <div class="field-row">
+    <div class="field"><label for="rounds">Número de rondas</label><input type="number" id="rounds" name="rounds" value="{{ t.rounds }}" min="1" max="23" {% if t.current_round %}disabled{% endif %}></div>
+  </div>
+  {% endif %}
   {% if t.type == 'liga' %}
   <div class="field">
     <label class="check"><input type="checkbox" name="double_round" value="1" {% if t.double_round %}checked{% endif %}> <span>Liga a doble vuelta (ida y vuelta)</span></label>
@@ -38,11 +49,11 @@
   </div>
   {% else %}
   <div class="field">
-    <label>Color del jugador nº 1 en la ronda 1</label>
-    <div class="row">
-      <label class="check"><input type="radio" name="initial_color" value="white" {% if t.initial_color == 'white' %}checked{% endif %}> <span>Blancas</span></label>
-      <label class="check"><input type="radio" name="initial_color" value="black" {% if t.initial_color == 'black' %}checked{% endif %}> <span>Negras</span></label>
-    </div>
+    <label for="initial_color">Color del jugador nº 1 en la ronda 1</label>
+    <select id="initial_color" name="initial_color" style="max-width:240px">
+      <option value="white" {% if t.initial_color == 'white' %}selected{% endif %}>Blancas</option>
+      <option value="black" {% if t.initial_color == 'black' %}selected{% endif %}>Negras</option>
+    </select>
     <div class="field" style="max-width:260px;margin-top:8px">
       <label for="bye_points">Puntos del bye (descanso)</label>
       <input type="number" id="bye_points" name="bye_points" value="{{ t.bye_points }}" step="0.5" min="0" max="1">
@@ -54,15 +65,21 @@
     <textarea id="rounds_info" name="rounds_info" rows="3">{{ t.rounds_info }}</textarea>
   </div>
   <div class="field">
-    <label>Desempates (orden de la lista)</label>
-    <div class="grid two">
-      {% for tb in tb_order %}
-      <label class="check">
-        <input type="checkbox" name="tiebreaks_sel" value="{{ tb }}" {% if tb in t.tiebreaks_d %}checked{% endif %}>
-        <span>{{ tb_labels[tb] }}</span>
-      </label>
+    <label>Desempates (en orden: 1.º, 2.º, 3.º…)</label>
+    <div class="field-row three">
+      {% for i in range(5) %}
+      <div class="field" style="margin-bottom:6px">
+        <label for="tb{{ i + 1 }}">{{ i + 1 }}.º desempate</label>
+        <select id="tb{{ i + 1 }}" name="tb{{ i + 1 }}">
+          <option value="">— (ninguno) —</option>
+          {% for tb in tb_order %}
+          <option value="{{ tb }}" {% if i < tb_sel|length and tb_sel[i] == tb %}selected{% endif %}>{{ tb_labels[tb] }}</option>
+          {% endfor %}
+        </select>
+      </div>
       {% endfor %}
     </div>
+    <p class="muted small">El 1.º se aplica primero; si sigue el empate, se pasa al 2.º, y así. En liga no se usa Buchholz.</p>
   </div>
   <div class="row">
     <button class="btn primary" type="submit">Guardar cambios</button>

@@ -10,10 +10,12 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import APP_NAME, __version__, categories, db, fide, league, publish, swiss, tiebreaks, trf
+from . import APP_NAME, __version__, categories, db, fide, league, publish, ratings, swiss, tiebreaks, trf
 
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+templates.env.globals["rhythm_label"] = ratings.label
+templates.env.globals["elo_label"] = ratings.elo_label
 app = FastAPI(title=APP_NAME, docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
@@ -77,6 +79,22 @@ def _flash(request: Request) -> dict:
     return {"err": request.query_params.get("err", ""), "ok": request.query_params.get("ok", "")}
 
 
+def _load_entries(t: dict) -> list[dict]:
+    """Entradas del torneo con el Elo del ritmo del torneo como `rating`.
+
+    El Elo clásico original queda en `rating_std` (para el formulario de edición);
+    `rating_rapid` y `rating_blitz` se conservan tal cual.
+    """
+    entries = db.list_entries(t["id"])
+    rhythm = t.get("rhythm") or "clasico"
+    for e in entries:
+        e["rating_std"] = e.get("rating") or 0
+        used = ratings.elo_de(e, rhythm)
+        e["rating_used"] = used
+        e["rating"] = used
+    return entries
+
+
 def _entry_lists(t: dict, entries: list[dict]) -> dict:
     season = _season(t)
     out = {}
@@ -118,11 +136,22 @@ def admin_index(request: Request):
     })
 
 
+def _tbs_from_form(tb1: str, tb2: str, tb3: str, tb4: str, tb5: str, tb6: str = "", tb7: str = "", tb8: str = "") -> list[str]:
+    """Lista de desempates en el orden de las cajas (sin huecos ni repetidos)."""
+    out: list[str] = []
+    for x in (tb1, tb2, tb3, tb4, tb5, tb6, tb7, tb8):
+        x = (x or "").strip()
+        if x in tiebreaks.TIEBREAK_LABELS and x not in out:
+            out.append(x)
+    return out or ["BH-C1", "BH", "SB", "DE", "BWG"]
+
+
 @app.get("/admin/nuevo", response_class=HTMLResponse)
 def admin_nuevo(request: Request):
     return templates.TemplateResponse(request, "admin/nuevo.html", {
         "flash": _flash(request), "tb_order": tiebreaks.TIEBREAK_ORDER, "tb_labels": tiebreaks.TIEBREAK_LABELS,
-        "default_tbs": ["BH-C1", "BH", "SB", "DE", "BWG"], "app_name": APP_NAME,
+        "tb_sel": ["BH-C1", "BH", "SB", "DE", "BWG"],
+        "rhythms": ratings.RHYTHMS, "app_name": APP_NAME,
     })
 
 
@@ -130,18 +159,21 @@ def admin_nuevo(request: Request):
 def admin_nuevo_post(
     name: str = Form(...), type: str = Form("suizo"), start_date: str = Form(""),
     end_date: str = Form(""), rounds: str = Form("7"), venue: str = Form(""), city: str = Form(""),
-    time_control: str = Form(""), rounds_info: str = Form(""), initial_color: str = Form("white"),
-    tiebreaks_sel: list[str] | None = Form(None), double_round: str = Form(""),
-    league_bye_points: str = Form("0"), bye_points: str = Form("1"),
+    time_control: str = Form(""), rhythm: str = Form("clasico"), rounds_info: str = Form(""),
+    initial_color: str = Form("white"),
+    tb1: str = Form(""), tb2: str = Form(""), tb3: str = Form(""), tb4: str = Form(""), tb5: str = Form(""),
+    tb6: str = Form(""), tb7: str = Form(""), tb8: str = Form(""),
+    double_round: str = Form(""), league_bye_points: str = Form("0"), bye_points: str = Form("1"),
 ):
-    tbs = [x for x in (tiebreaks_sel or []) if x in tiebreaks.TIEBREAK_LABELS] or ["BH-C1", "BH", "SB", "DE", "BWG"]
+    tbs = _tbs_from_form(tb1, tb2, tb3, tb4, tb5, tb6, tb7, tb8)
     rounds_val = int(rounds) if str(rounds).isdigit() and int(rounds) > 0 else 0
     if type == "liga" and rounds_val == 0:
         rounds_val = 0  # se calcula al emparejar
     tid = db.create_tournament({
         "name": name, "type": type, "start_date": start_date, "end_date": end_date,
         "rounds": rounds_val or (7 if type == "suizo" else 0), "venue": venue, "city": city,
-        "time_control": time_control, "rounds_info": rounds_info, "initial_color": initial_color,
+        "time_control": time_control, "rhythm": rhythm, "rounds_info": rounds_info,
+        "initial_color": initial_color if initial_color in ("white", "black") else "white",
         "tiebreaks": tbs, "double_round": bool(double_round),
         "league_bye_points": league_bye_points, "bye_points": bye_points,
     })
@@ -153,7 +185,7 @@ def admin_torneo(request: Request, tid: int):
     t = db.get_tournament(tid)
     if not t:
         return _err("/admin", "Torneo no encontrado.")
-    entries = db.list_entries(tid)
+    entries = _load_entries(t)
     pairings = db.list_pairings(tid)
     status, next_round = _status(t, entries)
     cur = int(t.get("current_round") or 0)
@@ -187,6 +219,7 @@ def admin_editar(request: Request, tid: int):
     t["tiebreaks_d"] = db.tournament_tiebreaks(t)
     return templates.TemplateResponse(request, "admin/editar.html", {
         "t": t, "tb_order": tiebreaks.TIEBREAK_ORDER, "tb_labels": tiebreaks.TIEBREAK_LABELS,
+        "tb_sel": (t["tiebreaks_d"] + [""] * 8)[:8], "rhythms": ratings.RHYTHMS,
         "flash": _flash(request), "app_name": APP_NAME,
     })
 
@@ -195,16 +228,20 @@ def admin_editar(request: Request, tid: int):
 def admin_editar_post(
     tid: int, name: str = Form(...), start_date: str = Form(""), end_date: str = Form(""),
     rounds: str = Form("0"), venue: str = Form(""), city: str = Form(""), time_control: str = Form(""),
-    rounds_info: str = Form(""), initial_color: str = Form("white"), tiebreaks_sel: list[str] | None = Form(None),
+    rhythm: str = Form("clasico"), rounds_info: str = Form(""), initial_color: str = Form("white"),
+    tb1: str = Form(""), tb2: str = Form(""), tb3: str = Form(""), tb4: str = Form(""), tb5: str = Form(""),
+    tb6: str = Form(""), tb7: str = Form(""), tb8: str = Form(""),
     double_round: str = Form(""), league_bye_points: str = Form("0"), bye_points: str = Form("1"),
 ):
     t = db.get_tournament(tid)
     if not t:
         return _err("/admin", "Torneo no encontrado.")
-    tbs = [x for x in (tiebreaks_sel or []) if x in tiebreaks.TIEBREAK_LABELS] or ["BH-C1", "BH", "SB", "DE", "BWG"]
+    tbs = _tbs_from_form(tb1, tb2, tb3, tb4, tb5, tb6, tb7, tb8)
     fields = {
         "name": name, "start_date": start_date, "end_date": end_date, "venue": venue, "city": city,
-        "time_control": time_control, "rounds_info": rounds_info, "initial_color": initial_color,
+        "time_control": time_control, "rhythm": rhythm if rhythm in ratings.BY_KEY else "clasico",
+        "rounds_info": rounds_info,
+        "initial_color": initial_color if initial_color in ("white", "black") else "white",
         "tiebreaks": tbs, "double_round": 1 if double_round else 0,
         "league_bye_points": float(league_bye_points or 0), "bye_points": float(bye_points or 1),
     }
@@ -212,6 +249,8 @@ def admin_editar_post(
         if t["type"] == "suizo" and int(rounds) > 0:
             fields["rounds"] = int(rounds)
     db.update_tournament(tid, **fields)
+    if int(t.get("current_round") or 0) == 0:
+        db.assign_tpns(tid)  # el orden inicial depende del ritmo (Elo que se usa)
     return _ok(f"/admin/torneo/{tid}", "Torneo actualizado.")
 
 
@@ -226,7 +265,7 @@ def admin_jugadores(request: Request, tid: int):
     t = db.get_tournament(tid)
     if not t:
         return _err("/admin", "Torneo no encontrado.")
-    entries = db.list_entries(tid)
+    entries = _load_entries(t)
     cur = int(t.get("current_round") or 0)
     next_round = cur + 1 if (cur < int(t.get("rounds") or 0) or int(t.get("rounds") or 0) == 0) else cur
     if t["type"] == "liga":
@@ -349,7 +388,7 @@ def admin_ronda(request: Request, tid: int, n: int):
     t = db.get_tournament(tid)
     if not t:
         return _err("/admin", "Torneo no encontrado.")
-    entries = db.list_entries(tid)
+    entries = _load_entries(t)
     emap = {e["id"]: e for e in entries}
     rows = db.list_pairings(tid, n)
     cur = int(t.get("current_round") or 0)
@@ -411,7 +450,7 @@ def admin_clasificacion(request: Request, tid: int, cat: str = "todos", hasta: i
     t = db.get_tournament(tid)
     if not t:
         return _err("/admin", "Torneo no encontrado.")
-    entries = db.list_entries(tid)
+    entries = _load_entries(t)
     pairings = db.list_pairings(tid)
     cur = int(t.get("current_round") or 0)
     if hasta and hasta > 0:
@@ -482,7 +521,7 @@ def admin_trf(tid: int):
     t = db.get_tournament(tid)
     if not t:
         return _err("/admin", "Torneo no encontrado.")
-    text = trf.export_trf26(t, db.list_entries(tid), db.list_pairings(tid))
+    text = trf.export_trf26(t, _load_entries(t), db.list_pairings(tid))
     fname = "".join(c for c in t["name"] if c.isalnum() or c in " _-").strip().replace(" ", "_") or "torneo"
     return Response(content=text, media_type="text/plain; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{fname}.trf"'})
@@ -494,7 +533,7 @@ def _pub_ctx(request: Request, token: str):
     t = db.get_tournament_by_token(token)
     if not t:
         return None, None
-    entries = db.list_entries(token and t["id"])
+    entries = _load_entries(t)
     return t, entries
 
 
@@ -503,7 +542,7 @@ def pub_home(request: Request, token: str):
     t = db.get_tournament_by_token(token)
     if not t:
         return templates.TemplateResponse(request, "public/no_encontrado.html", {"app_name": APP_NAME}, status_code=404)
-    entries = db.list_entries(t["id"])
+    entries = _load_entries(t)
     pairings = db.list_pairings(t["id"])
     tbs = db.tournament_tiebreaks(t)
     standings = tiebreaks.compute_standings(t, entries, pairings, tbs)
@@ -521,7 +560,7 @@ def pub_clasificacion(request: Request, token: str, cat: str = "todos", hasta: i
     t = db.get_tournament_by_token(token)
     if not t:
         return templates.TemplateResponse(request, "public/no_encontrado.html", {"app_name": APP_NAME}, status_code=404)
-    entries = db.list_entries(t["id"])
+    entries = _load_entries(t)
     pairings = db.list_pairings(t["id"])
     cur = int(t.get("current_round") or 0)
     if hasta and hasta > 0:
@@ -541,7 +580,7 @@ def pub_ronda(request: Request, token: str, n: int):
     t = db.get_tournament_by_token(token)
     if not t:
         return templates.TemplateResponse(request, "public/no_encontrado.html", {"app_name": APP_NAME}, status_code=404)
-    entries = db.list_entries(t["id"])
+    entries = _load_entries(t)
     emap = {e["id"]: e for e in entries}
     rows = db.list_pairings(t["id"], n)
     cur = int(t.get("current_round") or 0)
@@ -566,7 +605,7 @@ def pub_proximas(request: Request, token: str):
     t = db.get_tournament_by_token(token)
     if not t:
         return templates.TemplateResponse(request, "public/no_encontrado.html", {"app_name": APP_NAME}, status_code=404)
-    entries = db.list_entries(t["id"])
+    entries = _load_entries(t)
     emap = {e["id"]: e for e in entries}
     cur = int(t.get("current_round") or 0)
     total = int(t.get("rounds") or 0)
@@ -603,7 +642,7 @@ def pub_jugadores(request: Request, token: str):
     t = db.get_tournament_by_token(token)
     if not t:
         return templates.TemplateResponse(request, "public/no_encontrado.html", {"app_name": APP_NAME}, status_code=404)
-    entries = db.list_entries(t["id"])
+    entries = _load_entries(t)
     season = _season(t)
     for e in entries:
         e["labels"] = categories.labels(e, season)
@@ -617,7 +656,7 @@ def pub_jugador(request: Request, token: str, eid: int):
     t = db.get_tournament_by_token(token)
     if not t:
         return templates.TemplateResponse(request, "public/no_encontrado.html", {"app_name": APP_NAME}, status_code=404)
-    entries = db.list_entries(t["id"])
+    entries = _load_entries(t)
     emap = {e["id"]: e for e in entries}
     e = emap.get(eid)
     if not e:
@@ -683,7 +722,7 @@ def pub_cuadro(request: Request, token: str):
     t = db.get_tournament_by_token(token)
     if not t:
         return templates.TemplateResponse(request, "public/no_encontrado.html", {"app_name": APP_NAME}, status_code=404)
-    entries = db.list_entries(t["id"])
+    entries = _load_entries(t)
     pairings = db.list_pairings(t["id"])
     recs, last_round = tiebreaks.build_records(t, entries, pairings)
     emap = {e["id"]: e for e in entries}

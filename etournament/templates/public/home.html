@@ -18,7 +18,7 @@
     {% if t.venue or t.city %}<span>📍 {{ t.venue }}{% if t.venue and t.city %} · {% endif %}{{ t.city }}</span>{% endif %}
     <span>♟ {{ entries|length }} jugadores</span>
     {% if t.rounds %}<span>🔁 {{ t.rounds }} rondas</span>{% endif %}
-    {% if t.time_control %}<span>⏱ {{ t.time_control }}</span>{% endif %}
+    <span>⏱ {{ rhythm_label(t.rhythm) }}{% if t.time_control %} · {{ t.time_control }}{% endif %}</span>
   </div>
 </div>
 

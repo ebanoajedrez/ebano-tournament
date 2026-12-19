@@ -10,7 +10,7 @@
 {% set tab = 'clasificacion' %}
 
 <div class="hero">
-  <span class="pill">{% if t.type == 'suizo' %}Suizo{% else %}Liga{% endif %}{% if t.current_round %} · ronda {{ t.current_round }}{% endif %}</span>
+  <span class="pill">{% if t.type == 'suizo' %}Suizo{% else %}Liga{% endif %} · {{ rhythm_label(t.rhythm) }}{% if t.current_round %} · ronda {{ t.current_round }}{% endif %}</span>
   <h1>{{ t.name }}</h1>
   <div class="meta"><span>Clasificación{% if cat != 'todos' %} · {{ cat_label }}{% endif %}{% if hasta %} tras la ronda {{ hasta }}{% elif cur %} tras la ronda {{ cur }}{% endif %}</span></div>
 </div>

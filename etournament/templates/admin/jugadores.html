@@ -55,7 +55,7 @@
 <div class="card">
   <div class="row between">
     <h2 style="margin:0">Inscritos ({{ entries|length }})</h2>
-    {% if next_round %}<span class="muted small">Los byes se piden para la ronda {{ next_round }}</span>{% endif %}
+    <span class="muted small">Elo para ordenar: <b>{{ elo_label(t.rhythm) }}</b> · byes para la ronda {{ next_round or '—' }}</span>
   </div>
 
   {% if not entries %}
@@ -65,7 +65,7 @@
     <table class="compact">
       <thead>
         <tr>
-          <th class="num">Nº</th><th>Jugador</th><th class="num">Elo</th><th>Club</th><th>Estado</th>
+          <th class="num">Nº</th><th>Jugador</th><th class="num" title="Elo del ritmo del torneo">{{ elo_label(t.rhythm) }}</th><th>Club</th><th>Estado</th>
           {% if next_round %}<th>Bye r.{{ next_round }}</th>{% endif %}<th></th>
         </tr>
       </thead>
@@ -131,7 +131,7 @@
                   <div class="field"><label>Club</label><input type="text" name="club" value="{{ e.club }}"></div>
                 </div>
                 <div class="field-row three">
-                  <div class="field"><label>Elo</label><input type="number" name="rating" value="{{ e.rating }}"></div>
+                  <div class="field"><label>Elo clásico</label><input type="number" name="rating" value="{{ e.rating_std }}"></div>
                   <div class="field"><label>Año nac.</label><input type="number" name="birth_year" value="{{ e.birth_year }}"></div>
                   <div class="field"><label>ID FIDE</label><input type="text" name="fide_id" value="{{ e.fide_id }}"></div>
                 </div>
