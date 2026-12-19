@@ -75,7 +75,9 @@ docs/              guía del árbitro, instalación, decisiones, análisis
 ## Empaquetado
 
 ```bash
-./construir.sh       # dist/EbanoTournament/ con ejecutable para Linux
+./construir.sh                 # dist/EbanoTournament/ (ejecutable Linux)
+bash scripts/construir-appimage.sh   # dist/EbanoTournament-0.1.0-x86_64.AppImage (un solo archivo)
+bash scripts/instalar-linux.sh       # copia al menú de aplicaciones
 ```
 
 El flujo de GitHub Actions (`.github/workflows/construir.yml`) construye y adjunta los

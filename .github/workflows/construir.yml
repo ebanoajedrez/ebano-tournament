@@ -58,6 +58,11 @@ jobs:
         if: runner.os == 'Linux'
         run: tar -C dist -czf ${{ matrix.artifact }}.tar.gz EbanoTournament
 
+      - name: AppImage (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: bash scripts/construir-appimage.sh
+
       - name: Comprimir (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -86,6 +91,7 @@ jobs:
           path: |
             ${{ matrix.artifact }}.tar.gz
             EbanoTournament-linux-instalar.sh
+            dist/EbanoTournament-*-x86_64.AppImage
 
       - name: Guardar artefacto (Windows)
         if: runner.os == 'Windows'
@@ -112,4 +118,5 @@ jobs:
             dist/**/EbanoTournament-*.zip
             dist/**/EbanoTournament-Setup-*.exe
             dist/**/EbanoTournament-linux-instalar.sh
+            dist/**/EbanoTournament-*-x86_64.AppImage
           generate_release_notes: true
