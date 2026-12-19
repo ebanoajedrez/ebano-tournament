@@ -123,14 +123,18 @@ def build_engine_trf(t: dict, entries: list[dict], pairings: list[dict], round_n
     for e in ordered:
         tpn = tpn_of[e["id"]]
         bye = (e.get("byes_d") or {}).get(str(round_no))
-        if bye == "half":
+        if e.get("withdrawn_round") and int(e["withdrawn_round"]) <= round_no:
+            absent.append(("Z", tpn))
+        elif bye == "half":
             absent.append(("H", tpn))
         elif bye == "zero":
             absent.append(("Z", tpn))
-        elif e.get("withdrawn_round") and int(e["withdrawn_round"]) <= round_no:
+        elif bye == "full":
+            absent.append(("F", tpn))
+        elif int(e.get("checked_in", 1)) == 0:
             absent.append(("Z", tpn))
     if absent:
-        for typ in ("H", "Z"):
+        for typ in ("H", "F", "Z"):
             ids = [tp for tt, tp in absent if tt == typ]
             if ids:
                 line = "240 " + typ + " " + f"{round_no:>3}" + " " + " ".join(f"{i:>4} " for i in ids)

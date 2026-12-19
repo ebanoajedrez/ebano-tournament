@@ -45,6 +45,7 @@ RESULT_POINTS = {
     "1/2-1/2": ("d", "d"),
     "1-0F": ("fw", "fl"),
     "0-1F": ("fl", "fw"),
+    "0-0": ("fl", "fl"),   # ambos ausentes (p. ej. dos retirados en liga)
 }
 
 
@@ -79,6 +80,8 @@ def build_records(t: dict, entries: list[dict], pairings: list[dict]) -> tuple[d
                 pts, kind = float(t.get("bye_points", 1.0)), "pab"
             elif bye == "LBYE":
                 pts, kind = float(t.get("league_bye_points", 0.0)), "pab"
+            elif bye == "FULL":
+                pts, kind = float(t.get("bye_points", 1.0)), "pab"
             elif bye == "HALF":
                 pts, kind = float(t.get("points_win", 1.0)) * 0.5, "half"
             else:

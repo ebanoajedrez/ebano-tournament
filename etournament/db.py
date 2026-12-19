@@ -336,10 +336,10 @@ def save_round_pairings(tid: int, round_no: int, rows: list[dict]) -> None:
         conn.execute("DELETE FROM pairings WHERE tournament_id=? AND round=?", (tid, round_no))
         for r in rows:
             conn.execute(
-                "INSERT INTO pairings (tournament_id, round, board, white_id, black_id, bye_type, manual, created_at)"
-                " VALUES (?,?,?,?,?,?,?,?)",
+                "INSERT INTO pairings (tournament_id, round, board, white_id, black_id, result, bye_type, manual, created_at)"
+                " VALUES (?,?,?,?,?,?,?,?,?)",
                 (tid, round_no, r.get("board", 0), r.get("white_id"), r.get("black_id"),
-                 r.get("bye_type", ""), r.get("manual", 0), now()),
+                 r.get("result", ""), r.get("bye_type", ""), r.get("manual", 0), now()),
             )
 
 

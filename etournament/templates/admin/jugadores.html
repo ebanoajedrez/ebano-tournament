@@ -3,6 +3,7 @@
 {% block nav %}
 <a href="/admin/torneo/{{ t.id }}">← {{ t.name }}</a>
 <a href="/admin/torneo/{{ t.id }}/clasificacion">Clasificación</a>
+<a href="/admin/torneo/{{ t.id }}/incidencias">Byes / Retiradas</a>
 <a href="/admin/torneo/{{ t.id }}/publicar">QR / Publicar</a>
 {% endblock %}
 {% block content %}
@@ -80,12 +81,15 @@
               {% for lb in e.labels %}{{ lb }}{% if not loop.last %} · {% endif %}{% endfor %}
               {% if e.fide_id %} · ID {{ e.fide_id }}{% endif %}
             </div>
+            {% if e.withdrawn_round %}<span class="badge red">Retirado desde r.{{ e.withdrawn_round }}</span>{% endif %}
+            {% if e.byes_d %}<span class="badge gold">Byes:
+              {% for r, v in e.byes_d|dictsort %}r{{ r }} {{ {'half':'½','zero':'0','full':'1'}.get(v, v) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
           </td>
           <td class="num">{{ e.rating if e.rating else '—' }}</td>
           <td>{{ e.club or '—' }}</td>
           <td>
-            {% if e.withdrawn_round %}<span class="badge red">Retirado</span>
-            {% elif not e.checked_in %}<span class="badge">No presentado</span>{% else %}<span class="badge green">Presente</span>{% endif %}
+            {% if e.withdrawn_round %}<span class="badge red">Retirado desde r.{{ e.withdrawn_round }}</span>
+            {% elif not e.checked_in %}<span class="badge">No presentado (bye 0)</span>{% else %}<span class="badge green">Presente</span>{% endif %}
             {% if e.paid %}<span class="badge blue">Pagado</span>{% else %}<span class="badge">Sin pagar</span>{% endif %}
           </td>
           {% if next_round %}

@@ -21,6 +21,17 @@ En *Jugadores*:
 - En la tabla: **Presente/No presentado** (los no presentados no se emparejan), **Retirar/Reincorporar** (el retirado deja de emparejarse; sus rondas cuentan como bye de 0), **Pagado**, **Borrar** (solo antes de empezar) y **Bye r.N** (½ punto o 0 puntos para la próxima ronda).
 - Antes de la ronda 1 los dorsales (TPN) se ordenan solos por Elo, título y nombre.
 
+## 2 bis. Byes, ausencias y retiradas (página «Byes y retiradas»)
+En el torneo → **Byes y retiradas** hay una tabla con todos los jugadores y todas las rondas:
+- En las rondas **aún no emparejadas** eliges por jugador: **Juega**, **Bye ½ punto**, **Bye 0 puntos** (no juega) o **Bye 1 punto** concedido.
+  Al emparejar esa ronda, el jugador no se empareja y suma esos puntos (aparece como fila de bye en la ronda).
+- **Retirada**: eliges «Retirado desde ronda N». Desde esa ronda no se vuelve a emparejar y sus rondas posteriores cuentan 0 puntos.
+  Se puede anular (volver a «Activo») mientras no se haya emparejado esa ronda.
+- En las rondas **ya emparejadas** la tabla solo muestra lo que pasó (½, 0, 1, PAB, descansa o el resultado); para cambiarlo hay que deshacer la ronda.
+- **No presentado**: el botón *Presente/No presentado* de la lista de jugadores hace que, al emparejar, reciba un **bye de 0 puntos** en lugar de jugar.
+- En **Liga**, si un jugador se retira, sus partidas pendientes quedan como incomparecencia (0-1F / 1-0F) y el rival suma la victoria.
+- En la lista de jugadores se ven las etiquetas «Retirado desde r.N» y «Byes: r2 ½, r4 0».
+
 ## 3. Emparejar y pasar resultados
 - *Emparejar ronda N* (botón dorado). El suizo usa bbpPairings (holandés FIDE 2026); la liga genera su calendario Berger con colores equilibrados.
 - En la ronda: introducir resultados (1-0, 0-1, ½-½, 1-0/0-1 por incomparecencia) y **Guardar resultados**.

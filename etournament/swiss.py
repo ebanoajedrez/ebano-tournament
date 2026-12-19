@@ -84,27 +84,28 @@ def pair_swiss_round(tid: int, round_no: int) -> list[dict]:
     tpn_of = {e["id"]: int(e.get("tpn") or 0) for e in entries}
     by_id = {e["id"]: e for e in entries}
 
-    # Jugadores que no se emparejan esta ronda: byes solicitados y no presentados
+    # Jugadores que no se emparejan esta ronda:
+    #   - retirados desde esta ronda: no se emparejan ni reciben fila (0 puntos)
+    #   - bye solicitado (½, 0 o 1 punto concedido): fila de bye con sus puntos
+    #   - no presentados (check-in desmarcado): fila de bye de 0 puntos
     rows: list[dict] = []
     for e in sorted(entries, key=lambda x: (int(x.get("tpn") or 0), x["id"])):
         bye = (e.get("byes_d") or {}).get(str(round_no))
-        withdrawn = e.get("withdrawn_round") and int(e["withdrawn_round"]) <= round_no
-        if withdrawn or int(e.get("checked_in", 1)) == 0:
+        withdrawn = bool(e.get("withdrawn_round")) and int(e["withdrawn_round"]) <= round_no
+        if withdrawn:
             continue
-        if bye in ("half", "zero"):
+        if bye in ("half", "zero", "full"):
             rows.append({"board": 0, "white_id": e["id"], "black_id": None,
-                         "bye_type": "HALF" if bye == "half" else "ZERO"})
-    n_absent = len(rows) + sum(
-        1 for e in entries
-        if (e.get("withdrawn_round") and int(e["withdrawn_round"]) <= round_no)
-        or int(e.get("checked_in", 1)) == 0
-    )
-    # ¿Quedan al menos 2 jugadores para emparejar?
+                         "bye_type": {"half": "HALF", "zero": "ZERO", "full": "FULL"}[bye]})
+            continue
+        if int(e.get("checked_in", 1)) == 0:
+            rows.append({"board": 0, "white_id": e["id"], "black_id": None, "bye_type": "ZERO"})
+    # ¿Quiénes juegan?
     pairable = [
         e for e in entries
-        if not (e.get("withdrawn_round") and int(e["withdrawn_round"]) <= round_no)
+        if not (bool(e.get("withdrawn_round")) and int(e["withdrawn_round"]) <= round_no)
         and int(e.get("checked_in", 1)) == 1
-        and (e.get("byes_d") or {}).get(str(round_no)) not in ("half", "zero")
+        and (e.get("byes_d") or {}).get(str(round_no)) not in ("half", "zero", "full")
     ]
     if len(pairable) == 0:
         raise PairingError("No hay jugadores disponibles para emparejar esta ronda.")
@@ -154,12 +155,30 @@ def pair_league_round(tid: int, round_no: int) -> list[dict]:
         db.update_tournament(tid, rounds=total)
     if round_no > total:
         raise PairingError("La liga ya tiene todas sus rondas.")
+    ent_by_id = {e["id"]: e for e in entries}
+
+    def _retirado(eid: int) -> bool:
+        e = ent_by_id.get(eid) or {}
+        return bool(e.get("withdrawn_round")) and int(e["withdrawn_round"]) <= round_no
+
     rows = []
     for i, g in enumerate(schedule[round_no - 1], start=1):
         if g.get("bye_id") is not None:
             rows.append({"board": 0, "white_id": g["bye_id"], "black_id": None, "bye_type": "LBYE"})
         else:
-            rows.append({"board": i, "white_id": g["white_id"], "black_id": g["black_id"], "bye_type": ""})
+            w, b = g["white_id"], g["black_id"]
+            wd_w, wd_b = _retirado(w), _retirado(b)
+            # En liga el calendario es fijo: si un jugador se retira, sus partidas
+            # pendientes quedan como incomparecencia (0-1F / 1-0F) y el rival suma victoria.
+            if wd_w and wd_b:
+                result = "0-0"
+            elif wd_w:
+                result = "0-1F"
+            elif wd_b:
+                result = "1-0F"
+            else:
+                result = ""
+            rows.append({"board": i, "white_id": w, "black_id": b, "bye_type": "", "result": result})
     rows.sort(key=lambda r: (0 if r["board"] else 1, r["board"]))
     return rows
 

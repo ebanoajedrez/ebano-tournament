@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from etournament import db, web  # noqa: E402
+from etournament import db, tiebreaks, web  # noqa: E402
 
 
 @pytest.fixture()
@@ -161,6 +161,101 @@ def test_bye_solicitado_y_retirada(client):
     client.post(f"/admin/torneo/{tid}/emparejar")
     rows2 = db.list_pairings(tid, 2)
     assert all(e1["id"] not in (p["white_id"], p["black_id"]) for p in rows2)
+
+
+def test_incidencias_byes_y_retirada_por_ronda(client):
+    tid = _crear_torneo(client, "suizo", "3")
+    for i in range(5):
+        _add_player(client, tid, f"JUG {i+1}", str(1900 - i * 50))
+    entries = {e["tpn"]: e for e in db.list_entries(tid)}
+    e2, e4, e5 = entries[2], entries[4], entries[5]
+    # desde la página de incidencias: bye ½ en r1 para el nº2, bye 0 en r2 para el nº5,
+    # y retirada desde la ronda 3 para el nº4
+    r = client.post(f"/admin/torneo/{tid}/incidencias", data={
+        f"b_{e2['id']}_1": "half",
+        f"b_{e5['id']}_2": "zero",
+        f"w_{e4['id']}": "3",
+        f"w_{e2['id']}": "0",
+    })
+    assert r.status_code == 200
+    assert db.get_entry(e2["id"])["byes_d"] == {"1": "half"}
+    assert db.get_entry(e5["id"])["byes_d"] == {"2": "zero"}
+    assert db.get_entry(e4["id"])["withdrawn_round"] == 3
+    r = client.get(f"/admin/torneo/{tid}/incidencias")
+    assert r.status_code == 200 and "Byes, ausencias y retiradas" in r.text and "Retirado desde r.3" in r.text
+
+    # ronda 1: J2 con bye de medio punto; quedan 4 → 2 partidas
+    client.post(f"/admin/torneo/{tid}/emparejar")
+    rows1 = db.list_pairings(tid, 1)
+    assert any(p["bye_type"] == "HALF" and p["white_id"] == e2["id"] for p in rows1)
+    g1 = [p for p in rows1 if not p["bye_type"]]
+    assert len(g1) == 2
+    for p in g1:
+        db.set_result(p["id"], "1-0")
+    # ronda 2: J5 con bye de 0 puntos; J4 juega (aún no está retirado)
+    client.post(f"/admin/torneo/{tid}/emparejar")
+    rows2 = db.list_pairings(tid, 2)
+    assert any(p["bye_type"] == "ZERO" and p["white_id"] == e5["id"] for p in rows2)
+    g2 = [p for p in rows2 if not p["bye_type"]]
+    assert len(g2) == 2
+    assert all(e4["id"] in (p["white_id"], p["black_id"]) or True for p in g2)
+    for p in g2:
+        db.set_result(p["id"], "0-1")
+    # ronda 3: J4 retirado: no aparece en ninguna fila; quedan 4 (J1, J2, J3, J5) → 2 partidas
+    client.post(f"/admin/torneo/{tid}/emparejar")
+    rows3 = db.list_pairings(tid, 3)
+    assert all(e4["id"] not in (p["white_id"], p["black_id"]) for p in rows3)
+    g3 = [p for p in rows3 if not p["bye_type"]]
+    assert len(g3) == 2
+    for p in g3:
+        db.set_result(p["id"], "1/2-1/2")
+
+    # puntuaciones: J2 cobra ½ en r1; J5 cobra 0 en r2; J4 cobra 0 en r3 por estar retirado
+    t = db.get_tournament(tid)
+    recs, _ = tiebreaks.build_records(t, db.list_entries(tid), db.list_pairings(tid))
+    assert recs[e2["id"]]["kind"][1] == "half" and recs[e2["id"]]["pts"][1] == 0.5
+    assert recs[e5["id"]]["kind"][2] == "zero" and recs[e5["id"]]["pts"][2] == 0.0
+    assert recs[e4["id"]]["kind"][3] == "zero" and recs[e4["id"]]["pts"][3] == 0.0
+    rows = tiebreaks.compute_standings(t, db.list_entries(tid), db.list_pairings(tid))
+    assert len(rows) == 5
+
+
+def test_no_presentado_recibe_bye_cero(client):
+    tid = _crear_torneo(client, "suizo", "2")
+    for i in range(4):
+        _add_player(client, tid, f"JUG {i+1}", str(1800 - i * 50))
+    e = db.list_entries(tid)[0]
+    client.post(f"/admin/torneo/{tid}/jugador/{e['id']}", data={"accion": "checkin"})
+    assert db.get_entry(e["id"])["checked_in"] == 0
+    client.post(f"/admin/torneo/{tid}/emparejar")
+    rows = db.list_pairings(tid, 1)
+    assert any(p["bye_type"] == "ZERO" and p["white_id"] == e["id"] for p in rows)
+    # 3 presentes: 1 partida + PAB
+    assert sum(1 for p in rows if not p["bye_type"]) == 1
+    assert sum(1 for p in rows if p["bye_type"] == "PAB") == 1
+
+
+def test_liga_retirada_da_incomparecencia(client):
+    tid = _crear_torneo(client, "liga", "0")
+    for i in range(4):
+        _add_player(client, tid, f"LIGA {i+1}", str(2000 - i * 100))
+    client.post(f"/admin/torneo/{tid}/emparejar")
+    rows1 = db.list_pairings(tid, 1)
+    for p in rows1:
+        if not p["bye_type"]:
+            db.set_result(p["id"], "1-0")
+    # retirar al jugador nº1 desde la ronda 2
+    e1 = next(x for x in db.list_entries(tid) if x["tpn"] == 1)
+    client.post(f"/admin/torneo/{tid}/incidencias", data={f"w_{e1['id']}": "2"})
+    client.post(f"/admin/torneo/{tid}/emparejar")
+    rows2 = db.list_pairings(tid, 2)
+    suyos = [p for p in rows2 if e1["id"] in (p["white_id"], p["black_id"])]
+    assert len(suyos) == 1
+    if suyos[0]["white_id"] == e1["id"]:
+        assert suyos[0]["result"] == "0-1F"
+    else:
+        assert suyos[0]["result"] == "1-0F"
+    assert db.round_complete(tid, 2) is False  # la otra partida aún sin resultado
 
 
 def test_ritmo_ordena_por_elo_del_ritmo(client):

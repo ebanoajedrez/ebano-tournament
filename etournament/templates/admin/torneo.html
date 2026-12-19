@@ -4,6 +4,7 @@
 <a href="/admin" class="active">Torneos</a>
 <a href="/admin/torneo/{{ t.id }}/jugadores">Jugadores</a>
 <a href="/admin/torneo/{{ t.id }}/clasificacion">Clasificación</a>
+<a href="/admin/torneo/{{ t.id }}/incidencias">Byes / Retiradas</a>
 <a href="/admin/torneo/{{ t.id }}/publicar">QR / Publicar</a>
 {% endblock %}
 {% block content %}
@@ -51,6 +52,7 @@
     {% endif %}
 
     <a class="btn" href="/admin/torneo/{{ t.id }}/clasificacion">Clasificación</a>
+    <a class="btn" href="/admin/torneo/{{ t.id }}/incidencias">Byes y retiradas{% if n_byes or n_retirados %} ({{ n_byes + n_retirados }}){% endif %}</a>
     <a class="btn" href="/admin/torneo/{{ t.id }}/publicar">QR y enlace</a>
     <a class="btn" href="/admin/torneo/{{ t.id }}/trf">Descargar TRF</a>
   </div>

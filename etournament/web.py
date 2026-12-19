@@ -25,7 +25,10 @@ VALID_RESULTS = ["", "1-0", "0-1", "1/2-1/2", "1-0F", "0-1F"]
 RESULT_LABELS = {
     "1-0": "1-0", "0-1": "0-1", "1/2-1/2": "½-½", "1-0F": "1-0 (incomp.)", "0-1F": "0-1 (incomp.)",
 }
-BYE_LABELS = {"PAB": "Descanso (1 punto)", "LBYE": "Descansa", "HALF": "Bye ½ punto", "ZERO": "Bye 0 puntos"}
+BYE_LABELS = {"PAB": "Descanso (1 punto)", "LBYE": "Descansa", "HALF": "Bye ½ punto",
+              "ZERO": "Bye 0 puntos", "FULL": "Bye 1 punto (concedido)"}
+BYE_SHORT = {"PAB": "PAB", "LBYE": "descansa", "HALF": "½", "ZERO": "0", "FULL": "1"}
+BYE_OPCIONES = [("", "Juega"), ("half", "Bye ½ punto"), ("zero", "Bye 0 puntos"), ("full", "Bye 1 punto")]
 
 
 def _err(url: str, msg: str) -> RedirectResponse:
@@ -208,6 +211,8 @@ def admin_torneo(request: Request, tid: int):
         "rounds_menu": _rounds_menu(t), "last_round_rows": last_round_rows, "flash": _flash(request),
         "tb_labels": tiebreaks.TIEBREAK_LABELS, "app_name": APP_NAME,
         "league_total": league.total_rounds(len(entries), bool(int(t.get("double_round") or 0))) if t["type"] == "liga" else 0,
+        "n_byes": sum(1 for e in entries if e.get("byes_d")),
+        "n_retirados": sum(1 for e in entries if e.get("withdrawn_round")),
     })
 
 
@@ -372,6 +377,103 @@ async def admin_jugador_accion(request: Request, tid: int, eid: int):
             db.assign_tpns(tid)
         return _ok(f"/admin/torneo/{tid}/jugadores", "Jugador actualizado.")
     return _err(f"/admin/torneo/{tid}/jugadores", "Acción desconocida.")
+
+
+@app.get("/admin/torneo/{tid}/incidencias", response_class=HTMLResponse)
+def admin_incidencias(request: Request, tid: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    entries = _load_entries(t)
+    pairings = db.list_pairings(tid)
+    cur = int(t.get("current_round") or 0)
+    total = int(t.get("rounds") or 0) or cur
+    min_wd = cur + 1 if cur > 0 else 1
+
+    # qué pasó en cada ronda ya emparejada
+    hecho: dict[tuple[int, int], str] = {}
+    for p in pairings:
+        r = int(p["round"])
+        for eid in (p.get("white_id"), p.get("black_id")):
+            if not eid:
+                continue
+            if p.get("bye_type"):
+                hecho[(r, eid)] = BYE_SHORT.get(p["bye_type"], p["bye_type"])
+            else:
+                res = (p.get("result") or "").strip()
+                signo = "=" if res == "1/2-1/2" else ("1-0" if res == "1-0" else ("0-1" if res == "0-1" else res))
+                hecho[(r, eid)] = signo or "juega"
+
+    rows = []
+    for e in entries:
+        wd = int(e.get("withdrawn_round") or 0)
+        byes_d = e.get("byes_d") or {}
+        celdas = []
+        for r in range(1, total + 1):
+            if r <= cur:
+                celdas.append({"tipo": "hecho", "texto": hecho.get((r, e["id"]), "—")})
+            else:
+                if wd and r >= wd:
+                    celdas.append({"tipo": "retirado", "texto": "retirado"})
+                else:
+                    celdas.append({"tipo": "editable", "valor": byes_d.get(str(r), "")})
+        # opciones de retirada: desde la próxima ronda sin emparejar en adelante
+        wd_opts = [0] + [r for r in range(min_wd, total + 1) if not (wd and r < wd)]
+        rows.append({"entry": e, "celdas": celdas, "wd": wd, "wd_opts": wd_opts,
+                     "wd_label": (f"Retirado desde r.{wd}" if wd else "Activo")})
+
+    return templates.TemplateResponse(request, "admin/incidencias.html", {
+        "t": t, "rows": rows, "entries": entries, "cur": cur, "total": total, "min_wd": min_wd,
+        "bye_opciones": BYE_OPCIONES, "flash": _flash(request), "app_name": APP_NAME,
+        "n_byes": sum(1 for e in entries if e.get("byes_d")),
+        "n_retirados": sum(1 for e in entries if e.get("withdrawn_round")),
+    })
+
+
+@app.post("/admin/torneo/{tid}/incidencias")
+async def admin_incidencias_post(request: Request, tid: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    entries_raw = db.list_entries(tid)
+    cur = int(t.get("current_round") or 0)
+    total = int(t.get("rounds") or 0) or cur
+    min_wd = cur + 1 if cur > 0 else 1
+    form = await request.form()
+    changed_wd = changed_byes = 0
+    for e in entries_raw:
+        byes = dict(e.get("byes_d") or {})
+        # 1) retirada desde una ronda concreta (o anularla)
+        keyw = f"w_{e['id']}"
+        if keyw in form:
+            raw = str(form.get(keyw) or "").strip()
+            new_w = int(raw) if raw.isdigit() else 0
+            if new_w and (new_w < min_wd or new_w > total):
+                new_w = int(e.get("withdrawn_round") or 0)
+            if new_w != int(e.get("withdrawn_round") or 0):
+                db.update_entry(e["id"], withdrawn_round=new_w)
+                changed_wd += 1
+            if new_w:
+                byes = {k: v for k, v in byes.items() if int(k) < new_w}
+        # 2) byes de las rondas que aún no están emparejadas
+        cambio = False
+        for r in range(cur + 1, total + 1):
+            key = f"b_{e['id']}_{r}"
+            if key not in form:
+                continue
+            val = str(form.get(key) or "").strip()
+            if val in ("half", "zero", "full"):
+                byes[str(r)] = val
+                cambio = True
+            elif str(r) in byes:
+                byes.pop(str(r), None)
+                cambio = True
+        if cambio or byes != (e.get("byes_d") or {}):
+            db.update_entry(e["id"], byes=byes)
+            if cambio:
+                changed_byes += 1
+    return _ok(f"/admin/torneo/{tid}/incidencias",
+               f"Guardado: {changed_byes} cambios de bye y {changed_wd} de retirada.")
 
 
 @app.post("/admin/torneo/{tid}/emparejar")
