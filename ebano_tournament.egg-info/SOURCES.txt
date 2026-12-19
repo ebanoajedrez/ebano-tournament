@@ -1,3 +1,5 @@
+LICENSE
+README.md
 pyproject.toml
 ebano_tournament.egg-info/PKG-INFO
 ebano_tournament.egg-info/SOURCES.txt
@@ -12,12 +14,16 @@ etournament/db.py
 etournament/fide.py
 etournament/league.py
 etournament/publish.py
+etournament/ratings.py
 etournament/swiss.py
 etournament/tiebreaks.py
 etournament/trf.py
 etournament/web.py
 etournament/static/app.css
 etournament/static/app.js
+etournament/static/icono-256.png
+etournament/static/icono.ico
+etournament/static/icono.png
 etournament/templates/base.html
 etournament/templates/admin/clasificacion.html
 etournament/templates/admin/editar.html
@@ -36,3 +42,5 @@ etournament/templates/public/jugadores.html
 etournament/templates/public/no_encontrado.html
 etournament/templates/public/proximas.html
 etournament/templates/public/ronda.html
+tests/test_core.py
+tests/test_web.py

@@ -16,7 +16,21 @@ py -m venv .venv
 .venv\Scripts\python -m etournament
 ```
 
-Se abre `http://127.0.0.1:8080/admin`. Opciones: `--port 9000`, `--no-browser`, `--host 127.0.0.1` (solo este equipo) o `0.0.0.0` (por defecto: también para los móviles de la Wi-Fi).
+Se abre la **ventana propia** de la aplicación (o el navegador si no hay ventana disponible).
+Opciones: `--port 9000`, `--navegador` (abrir en el navegador normal), `--no-browser` (solo servidor),
+`--host 127.0.0.1` (solo este equipo) o `0.0.0.0` (por defecto: también para los móviles de la Wi-Fi).
+
+### Ventana propia
+La app intenta abrir una ventana sin barra de direcciones, en este orden:
+1. **pywebview** (`pip install pywebview`; en Linux necesita PyGObject + WebKit2GTK, ya presentes en
+   Ubuntu/Fedora/Arch/CachyOS de escritorio; `./arrancar.sh` crea el entorno con `--system-site-packages`
+   para que los encuentre). En Windows usa **Edge WebView2**, incluido en Windows 10/11.
+2. **Chromium / Chrome / Edge / Brave en modo aplicación** (`--app=`): ventana con título e icono,
+   sin pestañas ni barra de direcciones.
+3. El **navegador normal**.
+
+Al cerrar la ventana se cierra la aplicación (y el servidor local). Los QR de la red local y el
+enlace público siguen funcionando igual mientras la ventana esté abierta.
 
 ## Aspecto: modo oscuro y colores
 En la cabecera de cualquier página (admin y públicas) hay dos controles:

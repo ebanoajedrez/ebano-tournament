@@ -18,6 +18,11 @@ dependencies = [
   "segno>=1.6",
 ]
 
+[project.optional-dependencies]
+# ventana propia nativa (WebKit2 en Linux, Edge WebView2 en Windows); sin ella se usa
+# Chromium/Edge en modo aplicación o el navegador normal
+escritorio = ["pywebview>=5"]
+
 [project.scripts]
 ebano-tournament = "etournament.__main__:main"
 

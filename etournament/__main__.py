@@ -1,10 +1,22 @@
-"""Arranque de ÉbanoTournament: python -m etournament"""
+"""Arranque de ÉbanoTournament: python -m etournament
+
+Por defecto abre una ventana propia de la aplicación:
+  1) pywebview (WebKit2 en Linux, Edge WebView2 en Windows) si está instalado;
+  2) si no, Chromium/Chrome/Edge/Brave en «modo aplicación» (ventana sin barra de direcciones);
+  3) si no hay ninguno, el navegador normal.
+El servidor sigue escuchando en la red local para los móviles (QR).
+"""
 from __future__ import annotations
 
 import argparse
+import shutil
+import socket
+import subprocess
 import threading
+import time
 import traceback
 import webbrowser
+from pathlib import Path
 
 import uvicorn
 
@@ -25,11 +37,63 @@ def _preparar_salida() -> None:
             pass
 
 
+def _servidor_listo(port: int, espera: float = 10.0) -> bool:
+    fin = time.time() + espera
+    while time.time() < fin:
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+                return True
+        except OSError:
+            time.sleep(0.1)
+    return False
+
+
+def _candidatos_navegador() -> list[str]:
+    nombres = ["chromium", "chromium-browser", "google-chrome", "google-chrome-stable",
+               "brave-browser", "microsoft-edge-stable", "microsoft-edge", "msedge"]
+    out = [shutil.which(n) for n in nombres]
+    out += [
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    ]
+    return [str(x) for x in out if x and Path(x).exists()]
+
+
+def _abrir_ventana_propia(url: str) -> bool:
+    """Abre una ventana propia y bloquea hasta que se cierra. Devuelve False si no puede."""
+    try:
+        import webview  # type: ignore
+    except Exception:
+        webview = None
+    if webview is not None:
+        try:
+            webview.create_window(APP_NAME, url, width=1220, height=860, min_size=(960, 640))
+            webview.start()
+            return True
+        except Exception:
+            pass
+    # Chromium/Edge/Chrome/Brave en modo aplicación: ventana sin barra de direcciones ni pestañas
+    perfil = db.DATA_DIR / "perfil-ventana"
+    for exe in _candidatos_navegador():
+        try:
+            perfil.mkdir(parents=True, exist_ok=True)
+            subprocess.run([exe, f"--app={url}", f"--user-data-dir={perfil}",
+                            "--window-size=1220,860", "--class=EbanoTournament",
+                            "--no-first-run", "--no-default-browser-check"])
+            return True
+        except Exception:
+            continue
+    return False
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="ebano-tournament", description=f"{APP_NAME} {__version__}")
     ap.add_argument("--port", type=int, default=8080, help="puerto local (por defecto 8080)")
     ap.add_argument("--host", default="0.0.0.0", help="interfaz de escucha (0.0.0.0 = también red local)")
-    ap.add_argument("--no-browser", action="store_true", help="no abrir el navegador al arrancar")
+    ap.add_argument("--no-browser", action="store_true", help="solo servidor, sin abrir ventana ni navegador")
+    ap.add_argument("--navegador", action="store_true", help="abrir en el navegador normal en vez de ventana propia")
     args = ap.parse_args()
 
     _preparar_salida()
@@ -50,9 +114,22 @@ def main() -> None:
         print(f"\n  {APP_NAME} {__version__}")
         print(f"  Administración: {url}")
         print("  Para cerrar, pulsa Ctrl+C.\n")
-        if not args.no_browser:
-            threading.Timer(1.2, lambda: webbrowser.open(url)).start()
-        uvicorn.run(web.app, host=args.host, port=args.port, log_level="warning")
+
+        if args.no_browser:
+            uvicorn.run(web.app, host=args.host, port=args.port, log_level="warning")
+            return
+
+        server = uvicorn.Server(uvicorn.Config(web.app, host=args.host, port=args.port, log_level="warning"))
+        hilo = threading.Thread(target=server.run, daemon=True)
+        hilo.start()
+        _servidor_listo(args.port)
+
+        if not args.navegador:
+            if _abrir_ventana_propia(url):
+                return  # al cerrar la ventana termina la aplicación
+        webbrowser.open(url)
+        while hilo.is_alive():
+            hilo.join(timeout=0.5)
     except Exception:
         try:
             db.DATA_DIR.mkdir(parents=True, exist_ok=True)

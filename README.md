@@ -13,10 +13,15 @@ Funciona **sin Internet** en el portátil del árbitro; el enlace público es op
 ## Arranque rápido
 
 ```bash
-./arrancar.sh            # crea el entorno la primera vez y abre http://127.0.0.1:8080/admin
+./arrancar.sh              # crea el entorno la primera vez y abre la ventana propia de la app
+./arrancar.sh --navegador  # abrir en el navegador normal
+./arrancar.sh --no-browser # solo servidor (para pruebas o si solo se usa con los QR)
 ```
 
-Opciones: `./arrancar.sh --port 9000 --no-browser`.
+La ventana propia funciona con **pywebview** (WebKit2 en Linux, Edge WebView2 en Windows);
+si no está, usa **Chromium/Chrome/Edge/Brave en modo aplicación** (ventana sin barra de direcciones)
+y, si no hay ninguno, el navegador de siempre. El servidor sigue atendiendo la red local para los QR.
+Opciones: `--port 9000`, `--navegador`, `--no-browser`, `--host 127.0.0.1`.
 
 ## Qué hace ya (v0.1)
 
