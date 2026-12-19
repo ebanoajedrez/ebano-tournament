@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ebano-tournament"
+version = "0.1.0"
+description = "ÉbanoTournament — arbitraje de torneos de ajedrez (suizo FIDE holandés y liga) con QR y páginas públicas"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "GPL-3.0-or-later" }
+authors = [{ name = "Club de Ajedrez Ébano" }]
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "jinja2>=3.1",
+  "python-multipart>=0.0.9",
+  "segno>=1.6",
+]
+
+[project.scripts]
+ebano-tournament = "etournament.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["etournament*"]
+
+[tool.setuptools.package-data]
+etournament = ["templates/*.html", "templates/*/*.html", "static/*"]

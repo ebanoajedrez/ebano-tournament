@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ app_name or 'ÉbanoTournament' }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+<header class="top">
+  <a class="brand" href="/admin">♞ <span>{{ app_name or 'ÉbanoTournament' }}</span></a>
+  <nav class="topnav">{% block nav %}{% endblock %}</nav>
+</header>
+<main class="wrap">
+  {% if flash and (flash.err or flash.ok) %}
+    {% if flash.err %}<div class="flash err">{{ flash.err }}</div>{% endif %}
+    {% if flash.ok %}<div class="flash ok">{{ flash.ok }}</div>{% endif %}
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+<script src="/static/app.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

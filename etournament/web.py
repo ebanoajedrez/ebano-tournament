@@ -1,0 +1,744 @@
+"""Servidor web local (FastAPI): administración y páginas públicas con QR."""
+from __future__ import annotations
+
+import json
+import urllib.parse
+from pathlib import Path
+
+from fastapi import FastAPI, Form, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from . import APP_NAME, __version__, categories, db, fide, league, publish, swiss, tiebreaks, trf
+
+BASE_DIR = Path(__file__).resolve().parent
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+app = FastAPI(title=APP_NAME, docs_url=None, redoc_url=None)
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+
+SERVER_PORT = 8080
+
+VALID_RESULTS = ["", "1-0", "0-1", "1/2-1/2", "1-0F", "0-1F"]
+RESULT_LABELS = {
+    "1-0": "1-0", "0-1": "0-1", "1/2-1/2": "½-½", "1-0F": "1-0 (incomp.)", "0-1F": "0-1 (incomp.)",
+}
+BYE_LABELS = {"PAB": "Descanso (1 punto)", "LBYE": "Descansa", "HALF": "Bye ½ punto", "ZERO": "Bye 0 puntos"}
+
+
+def _err(url: str, msg: str) -> RedirectResponse:
+    sep = "&" if "?" in url else "?"
+    return RedirectResponse(url + sep + "err=" + urllib.parse.quote(msg), status_code=303)
+
+
+def _ok(url: str, msg: str = "") -> RedirectResponse:
+    if msg:
+        sep = "&" if "?" in url else "?"
+        url = url + sep + "ok=" + urllib.parse.quote(msg)
+    return RedirectResponse(url, status_code=303)
+
+
+def _season(t: dict) -> int:
+    sd = (t.get("start_date") or "").strip()
+    if len(sd) >= 4 and sd[:4].isdigit():
+        return int(sd[:4])
+    from datetime import date
+    return date.today().year
+
+
+def _status(t: dict, entries: list[dict]) -> tuple[str, int]:
+    """Estado legible y ronda siguiente (0 si no hay más)."""
+    cur = int(t.get("current_round") or 0)
+    total = int(t.get("rounds") or 0)
+    if cur == 0:
+        return "inscripcion", 1
+    if total and cur >= total and db.round_complete(t["id"], cur):
+        return "finalizado", 0
+    nxt = cur + 1 if (not total or cur < total) else cur
+    if cur > 0 and not db.round_complete(t["id"], cur):
+        nxt = cur  # aún hay que cerrar resultados
+    return "en_curso", nxt
+
+
+def _public_base(request: Request) -> str:
+    """URL base local (red) para las páginas públicas."""
+    return publish.local_base(SERVER_PORT)
+
+
+def _public_urls(t: dict) -> dict:
+    base = publish.local_base(SERVER_PORT)
+    tun = publish.tunnel_status(SERVER_PORT)
+    local = f"{base}/p/{t['token']}"
+    pub = f"{tun}/p/{t['token']}" if tun else ""
+    return {"local": local, "public": pub, "gratis": local, "tunnel": tun, "base": base}
+
+
+def _flash(request: Request) -> dict:
+    return {"err": request.query_params.get("err", ""), "ok": request.query_params.get("ok", "")}
+
+
+def _entry_lists(t: dict, entries: list[dict]) -> dict:
+    season = _season(t)
+    out = {}
+    for e in entries:
+        out[e["id"]] = categories.labels(e, season)
+    return out
+
+
+def _rounds_menu(t: dict) -> list[dict]:
+    cur = int(t.get("current_round") or 0)
+    total = int(t.get("rounds") or 0)
+    out = []
+    for n in range(1, max(cur, total) + 1):
+        if n > cur:
+            break
+        out.append({"n": n, "complete": db.round_complete(t["id"], n)})
+    return out
+
+
+# ====================================================================== ADMIN
+
+@app.get("/", include_in_schema=False)
+def home():
+    return RedirectResponse("/admin")
+
+
+@app.get("/health")
+def health():
+    return {"ok": True, "app": APP_NAME, "version": __version__}
+
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin_index(request: Request):
+    tours = db.list_tournaments()
+    for t in tours:
+        t["links"] = _public_urls(t)
+    return templates.TemplateResponse(request, "admin/index.html", {
+        "tours": tours, "flash": _flash(request), "app_name": APP_NAME, "version": __version__,
+    })
+
+
+@app.get("/admin/nuevo", response_class=HTMLResponse)
+def admin_nuevo(request: Request):
+    return templates.TemplateResponse(request, "admin/nuevo.html", {
+        "flash": _flash(request), "tb_order": tiebreaks.TIEBREAK_ORDER, "tb_labels": tiebreaks.TIEBREAK_LABELS,
+        "default_tbs": ["BH-C1", "BH", "SB", "DE", "BWG"], "app_name": APP_NAME,
+    })
+
+
+@app.post("/admin/nuevo")
+def admin_nuevo_post(
+    name: str = Form(...), type: str = Form("suizo"), start_date: str = Form(""),
+    end_date: str = Form(""), rounds: str = Form("7"), venue: str = Form(""), city: str = Form(""),
+    time_control: str = Form(""), rounds_info: str = Form(""), initial_color: str = Form("white"),
+    tiebreaks_sel: list[str] | None = Form(None), double_round: str = Form(""),
+    league_bye_points: str = Form("0"), bye_points: str = Form("1"),
+):
+    tbs = [x for x in (tiebreaks_sel or []) if x in tiebreaks.TIEBREAK_LABELS] or ["BH-C1", "BH", "SB", "DE", "BWG"]
+    rounds_val = int(rounds) if str(rounds).isdigit() and int(rounds) > 0 else 0
+    if type == "liga" and rounds_val == 0:
+        rounds_val = 0  # se calcula al emparejar
+    tid = db.create_tournament({
+        "name": name, "type": type, "start_date": start_date, "end_date": end_date,
+        "rounds": rounds_val or (7 if type == "suizo" else 0), "venue": venue, "city": city,
+        "time_control": time_control, "rounds_info": rounds_info, "initial_color": initial_color,
+        "tiebreaks": tbs, "double_round": bool(double_round),
+        "league_bye_points": league_bye_points, "bye_points": bye_points,
+    })
+    return _ok(f"/admin/torneo/{tid}/jugadores", "Torneo creado. Ahora inscribe a los jugadores.")
+
+
+@app.get("/admin/torneo/{tid}", response_class=HTMLResponse)
+def admin_torneo(request: Request, tid: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    entries = db.list_entries(tid)
+    pairings = db.list_pairings(tid)
+    status, next_round = _status(t, entries)
+    cur = int(t.get("current_round") or 0)
+    last_round_rows = []
+    if cur:
+        emap = {e["id"]: e for e in entries}
+        rows = db.list_pairings(tid, cur)
+        for p in rows:
+            if p["bye_type"]:
+                last_round_rows.append({"board": None, "white": emap.get(p["white_id"]), "black": None,
+                                        "result": BYE_LABELS.get(p["bye_type"], p["bye_type"]), "bye": True})
+            else:
+                last_round_rows.append({"board": p["board"], "white": emap.get(p["white_id"]),
+                                        "black": emap.get(p["black_id"]),
+                                        "result": RESULT_LABELS.get(p["result"], p["result"] or "—"), "bye": False})
+    t["links"] = _public_urls(t)
+    t["tiebreaks_d"] = db.tournament_tiebreaks(t)
+    return templates.TemplateResponse(request, "admin/torneo.html", {
+        "t": t, "entries": entries, "status": status, "next_round": next_round, "cur": cur,
+        "rounds_menu": _rounds_menu(t), "last_round_rows": last_round_rows, "flash": _flash(request),
+        "tb_labels": tiebreaks.TIEBREAK_LABELS, "app_name": APP_NAME,
+        "league_total": league.total_rounds(len(entries), bool(int(t.get("double_round") or 0))) if t["type"] == "liga" else 0,
+    })
+
+
+@app.get("/admin/torneo/{tid}/editar", response_class=HTMLResponse)
+def admin_editar(request: Request, tid: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    t["tiebreaks_d"] = db.tournament_tiebreaks(t)
+    return templates.TemplateResponse(request, "admin/editar.html", {
+        "t": t, "tb_order": tiebreaks.TIEBREAK_ORDER, "tb_labels": tiebreaks.TIEBREAK_LABELS,
+        "flash": _flash(request), "app_name": APP_NAME,
+    })
+
+
+@app.post("/admin/torneo/{tid}/editar")
+def admin_editar_post(
+    tid: int, name: str = Form(...), start_date: str = Form(""), end_date: str = Form(""),
+    rounds: str = Form("0"), venue: str = Form(""), city: str = Form(""), time_control: str = Form(""),
+    rounds_info: str = Form(""), initial_color: str = Form("white"), tiebreaks_sel: list[str] | None = Form(None),
+    double_round: str = Form(""), league_bye_points: str = Form("0"), bye_points: str = Form("1"),
+):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    tbs = [x for x in (tiebreaks_sel or []) if x in tiebreaks.TIEBREAK_LABELS] or ["BH-C1", "BH", "SB", "DE", "BWG"]
+    fields = {
+        "name": name, "start_date": start_date, "end_date": end_date, "venue": venue, "city": city,
+        "time_control": time_control, "rounds_info": rounds_info, "initial_color": initial_color,
+        "tiebreaks": tbs, "double_round": 1 if double_round else 0,
+        "league_bye_points": float(league_bye_points or 0), "bye_points": float(bye_points or 1),
+    }
+    if int(t.get("current_round") or 0) == 0 and str(rounds).isdigit():
+        if t["type"] == "suizo" and int(rounds) > 0:
+            fields["rounds"] = int(rounds)
+    db.update_tournament(tid, **fields)
+    return _ok(f"/admin/torneo/{tid}", "Torneo actualizado.")
+
+
+@app.post("/admin/torneo/{tid}/borrar")
+def admin_borrar(tid: int):
+    db.delete_tournament(tid)
+    return _ok("/admin", "Torneo borrado.")
+
+
+@app.get("/admin/torneo/{tid}/jugadores", response_class=HTMLResponse)
+def admin_jugadores(request: Request, tid: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    entries = db.list_entries(tid)
+    cur = int(t.get("current_round") or 0)
+    next_round = cur + 1 if (cur < int(t.get("rounds") or 0) or int(t.get("rounds") or 0) == 0) else cur
+    if t["type"] == "liga":
+        total = league.total_rounds(len(entries), bool(int(t.get("double_round") or 0)))
+        next_round = cur + 1 if cur < total else cur
+    season = _season(t)
+    for e in entries:
+        e["labels"] = categories.labels(e, season)
+        e["age_group"] = categories.age_group_label(e, season)
+        e["bye_next"] = (e.get("byes_d") or {}).get(str(next_round), "")
+    return templates.TemplateResponse(request, "admin/jugadores.html", {
+        "t": t, "entries": entries, "next_round": next_round, "flash": _flash(request),
+        "app_name": APP_NAME, "started": cur > 0, "season": season,
+    })
+
+
+@app.post("/admin/torneo/{tid}/jugadores")
+def admin_add_jugador(
+    tid: int, name: str = Form(...), fide_id: str = Form(""), fed: str = Form(""), title: str = Form(""),
+    rating: str = Form("0"), rating_rapid: str = Form("0"), rating_blitz: str = Form("0"),
+    birth_year: str = Form("0"), female: str = Form(""), club: str = Form(""), paid: str = Form(""),
+    checked_in: str = Form("1"), source: str = Form(""),
+):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    def _int(v, d=0):
+        try:
+            return int(str(v).strip() or d)
+        except ValueError:
+            return d
+    eid = db.add_entry(tid, {
+        "name": name, "fide_id": fide_id, "fed": fed, "title": title, "rating": _int(rating),
+        "rating_rapid": _int(rating_rapid), "rating_blitz": _int(rating_blitz),
+        "birth_year": _int(birth_year), "female": female, "club": club, "paid": bool(paid),
+        "checked_in": True if str(checked_in) != "0" else False,
+    })
+    if int(t.get("current_round") or 0) == 0:
+        db.assign_tpns(tid)
+    else:
+        db.append_entry_tpn(tid)
+    return _ok(f"/admin/torneo/{tid}/jugadores", f"Jugador añadido: {name}")
+
+
+@app.post("/admin/torneo/{tid}/jugador/{eid}")
+async def admin_jugador_accion(request: Request, tid: int, eid: int):
+    t = db.get_tournament(tid)
+    e = db.get_entry(eid)
+    if not t or not e or e["tournament_id"] != tid:
+        return _err(f"/admin/torneo/{tid}/jugadores", "Jugador no encontrado.")
+    form = await request.form()
+    accion = (form.get("accion") or "").strip()
+
+    def _int(v, d=0):
+        try:
+            return int(str(v).strip() or d)
+        except ValueError:
+            return d
+
+    if accion == "borrar":
+        if int(t.get("current_round") or 0) > 0:
+            return _err(f"/admin/torneo/{tid}/jugadores", "No se puede borrar con el torneo empezado; usa 'Retirar'.")
+        db.delete_entry(eid)
+        return _ok(f"/admin/torneo/{tid}/jugadores", "Jugador borrado.")
+    if accion == "pagado":
+        db.update_entry(eid, paid=0 if e.get("paid") else 1)
+        return _ok(f"/admin/torneo/{tid}/jugadores")
+    if accion == "checkin":
+        db.update_entry(eid, checked_in=0 if e.get("checked_in") else 1)
+        return _ok(f"/admin/torneo/{tid}/jugadores")
+    if accion == "retirar":
+        cur = int(t.get("current_round") or 0)
+        db.update_entry(eid, withdrawn_round=max(1, cur + 1))
+        return _ok(f"/admin/torneo/{tid}/jugadores", f"Retirado: {e['name']} (no se emparejará más).")
+    if accion == "reincorporar":
+        db.update_entry(eid, withdrawn_round=0)
+        return _ok(f"/admin/torneo/{tid}/jugadores", f"Reincorporado: {e['name']}")
+    if accion == "bye":
+        rnd = _int(form.get("round"), 0)
+        val = (form.get("tipo") or "").strip()
+        byes = dict(e.get("byes_d") or {})
+        if val in ("half", "zero"):
+            byes[str(rnd)] = val
+        else:
+            byes.pop(str(rnd), None)
+        db.update_entry(eid, byes=byes)
+        return _ok(f"/admin/torneo/{tid}/jugadores", f"Bye de la ronda {rnd} actualizado.")
+    if accion == "editar":
+        db.update_entry(
+            eid,
+            name=(form.get("name") or e["name"]).strip(),
+            fide_id=(form.get("fide_id") or "").strip(),
+            fed=(form.get("fed") or "").strip().upper()[:3],
+            title=(form.get("title") or "").strip().upper()[:3],
+            rating=_int(form.get("rating")),
+            rating_rapid=_int(form.get("rating_rapid")),
+            rating_blitz=_int(form.get("rating_blitz")),
+            birth_year=_int(form.get("birth_year")),
+            club=(form.get("club") or "").strip(),
+            female=1 if form.get("female") else 0,
+            notes=(form.get("notes") or "").strip(),
+        )
+        if int(t.get("current_round") or 0) == 0:
+            db.assign_tpns(tid)
+        return _ok(f"/admin/torneo/{tid}/jugadores", "Jugador actualizado.")
+    return _err(f"/admin/torneo/{tid}/jugadores", "Acción desconocida.")
+
+
+@app.post("/admin/torneo/{tid}/emparejar")
+def admin_emparejar(tid: int):
+    try:
+        n = swiss.generate_next_round(tid)
+    except swiss.PairingError as exc:
+        return _err(f"/admin/torneo/{tid}", str(exc))
+    return _ok(f"/admin/torneo/{tid}/ronda/{n}", f"Ronda {n} emparejada.")
+
+
+@app.get("/admin/torneo/{tid}/ronda/{n}", response_class=HTMLResponse)
+def admin_ronda(request: Request, tid: int, n: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    entries = db.list_entries(tid)
+    emap = {e["id"]: e for e in entries}
+    rows = db.list_pairings(tid, n)
+    cur = int(t.get("current_round") or 0)
+    view = []
+    for p in rows:
+        if p["bye_type"]:
+            view.append({"p": p, "white": emap.get(p["white_id"]), "black": None,
+                         "bye": BYE_LABELS.get(p["bye_type"], p["bye_type"]), "result": p["result"]})
+        else:
+            view.append({"p": p, "white": emap.get(p["white_id"]), "black": emap.get(p["black_id"]),
+                         "bye": "", "result": p["result"]})
+    return templates.TemplateResponse(request, "admin/ronda.html", {
+        "t": t, "n": n, "view": view, "entries": entries, "cur": cur,
+        "complete": bool(rows) and db.round_complete(tid, n), "rows": rows,
+        "valid_results": VALID_RESULTS, "result_labels": RESULT_LABELS,
+        "flash": _flash(request), "app_name": APP_NAME, "rounds_menu": _rounds_menu(t),
+        "next_round": cur + 1,
+    })
+
+
+@app.post("/admin/torneo/{tid}/ronda/{n}/resultados")
+async def admin_resultados(request: Request, tid: int, n: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    form = await request.form()
+    rows = db.list_pairings(tid, n)
+    for p in rows:
+        if p["bye_type"] or p["black_id"] is None:
+            continue
+        key = f"res_{p['id']}"
+        if key in form:
+            val = str(form.get(key) or "").strip()
+            if val in VALID_RESULTS:
+                db.set_result(p["id"], val)
+            else:
+                return _err(f"/admin/torneo/{tid}/ronda/{n}", "Resultado no válido.")
+    if db.round_complete(tid, n):
+        return _ok(f"/admin/torneo/{tid}", f"Ronda {n} cerrada. Clasificación actualizada.")
+    return _ok(f"/admin/torneo/{tid}/ronda/{n}", "Resultados guardados (faltan partidas por cerrar).")
+
+
+@app.post("/admin/torneo/{tid}/ronda/{n}/deshacer")
+def admin_deshacer(tid: int, n: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    if int(t.get("current_round") or 0) != n:
+        return _err(f"/admin/torneo/{tid}", "Solo se puede deshacer la última ronda emparejada.")
+    try:
+        swiss.undo_last_round(tid)
+    except swiss.PairingError as exc:
+        return _err(f"/admin/torneo/{tid}", str(exc))
+    return _ok(f"/admin/torneo/{tid}", f"Ronda {n} deshecha.")
+
+
+@app.get("/admin/torneo/{tid}/clasificacion", response_class=HTMLResponse)
+def admin_clasificacion(request: Request, tid: int, cat: str = "todos", hasta: int = 0):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    entries = db.list_entries(tid)
+    pairings = db.list_pairings(tid)
+    cur = int(t.get("current_round") or 0)
+    if hasta and hasta > 0:
+        pairings = [p for p in pairings if int(p["round"]) <= hasta]
+    tbs = db.tournament_tiebreaks(t)
+    rows = tiebreaks.compute_standings(t, entries, pairings, tbs, cat or "todos")
+    t["links"] = _public_urls(t)
+    return templates.TemplateResponse(request, "admin/clasificacion.html", {
+        "t": t, "rows": rows, "tbs": tbs, "tb_labels": tiebreaks.TIEBREAK_LABELS,
+        "filter_groups": tiebreaks.filter_groups(), "cat": cat or "todos",
+        "cat_label": categories.filter_label(cat or "todos"), "flash": _flash(request),
+        "app_name": APP_NAME, "entries": entries, "hasta": hasta if hasta and hasta < cur else 0,
+        "cur": cur,
+    })
+
+
+@app.get("/admin/torneo/{tid}/publicar", response_class=HTMLResponse)
+def admin_publicar(request: Request, tid: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    urls = _public_urls(t)
+    base = urls["base"]
+    local = urls["local"]
+    pub = urls["public"]
+    cur = int(t.get("current_round") or 0)
+    pages = [
+        {"key": "home", "label": "Portada del torneo", "path": "", "desc": "Enlaces a todo"},
+        {"key": "clasificacion", "label": "Clasificación general", "path": "/clasificacion", "desc": "Con desempates"},
+        {"key": "proximas", "label": "Próxima ronda", "path": "/proximas", "desc": "Emparejamientos que vienen"},
+        {"key": "ronda", "label": f"Ronda {cur or 1} (última)", "path": f"/ronda/{cur or 1}", "desc": "Mesas y resultados"},
+        {"key": "jugadores", "label": "Jugadores inscritos", "path": "/jugadores", "desc": "Lista con Elo y club"},
+    ]
+    for pg in pages:
+        pg["url_local"] = local + pg["path"]
+        pg["url_public"] = (pub + pg["path"]) if pub else ""
+        pg["qr_local"] = "/qr.svg?data=" + urllib.parse.quote(pg["url_local"], safe="")
+        pg["qr_public"] = ("/qr.svg?data=" + urllib.parse.quote(pg["url_public"], safe="")) if pg["url_public"] else ""
+        pg["pretty_local"] = pg["url_local"].replace("http://", "")
+    return templates.TemplateResponse(request, "admin/publicar.html", {
+        "t": t, "urls": urls, "pages": pages, "qr_home_local": "/qr.svg?data=" + urllib.parse.quote(local, safe=""),
+        "qr_home_public": ("/qr.svg?data=" + urllib.parse.quote(pub, safe="")) if pub else "",
+        "flash": _flash(request), "app_name": APP_NAME, "tunnel": urls["tunnel"],
+    })
+
+
+@app.post("/admin/torneo/{tid}/tunel")
+def admin_tunel(tid: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    try:
+        url = publish.start_tunnel(SERVER_PORT)
+        db.update_tournament(tid, public_url=url)
+    except Exception as exc:
+        return _err(f"/admin/torneo/{tid}/publicar", f"No se pudo abrir el enlace público: {exc}")
+    return _ok(f"/admin/torneo/{tid}/publicar", "Enlace público activo. Comparte el QR público.")
+
+
+@app.post("/admin/torneo/{tid}/tunel/parar")
+def admin_tunel_parar(tid: int):
+    publish.stop_tunnel(SERVER_PORT)
+    return _ok(f"/admin/torneo/{tid}/publicar", "Enlace público cerrado.")
+
+
+@app.get("/admin/torneo/{tid}/trf")
+def admin_trf(tid: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    text = trf.export_trf26(t, db.list_entries(tid), db.list_pairings(tid))
+    fname = "".join(c for c in t["name"] if c.isalnum() or c in " _-").strip().replace(" ", "_") or "torneo"
+    return Response(content=text, media_type="text/plain; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{fname}.trf"'})
+
+
+# ====================================================================== PÚBLICO
+
+def _pub_ctx(request: Request, token: str):
+    t = db.get_tournament_by_token(token)
+    if not t:
+        return None, None
+    entries = db.list_entries(token and t["id"])
+    return t, entries
+
+
+@app.get("/p/{token}", response_class=HTMLResponse)
+def pub_home(request: Request, token: str):
+    t = db.get_tournament_by_token(token)
+    if not t:
+        return templates.TemplateResponse(request, "public/no_encontrado.html", {"app_name": APP_NAME}, status_code=404)
+    entries = db.list_entries(t["id"])
+    pairings = db.list_pairings(t["id"])
+    tbs = db.tournament_tiebreaks(t)
+    standings = tiebreaks.compute_standings(t, entries, pairings, tbs)
+    status, next_round = _status(t, entries)
+    cur = int(t.get("current_round") or 0)
+    return templates.TemplateResponse(request, "public/home.html", {
+        "t": t, "entries": entries, "top": standings[:5], "status": status, "cur": cur,
+        "next_round": next_round, "total_entries": len(entries), "app_name": APP_NAME,
+        "last_complete": (cur > 0 and db.round_complete(t["id"], cur)),
+    })
+
+
+@app.get("/p/{token}/clasificacion", response_class=HTMLResponse)
+def pub_clasificacion(request: Request, token: str, cat: str = "todos", hasta: int = 0):
+    t = db.get_tournament_by_token(token)
+    if not t:
+        return templates.TemplateResponse(request, "public/no_encontrado.html", {"app_name": APP_NAME}, status_code=404)
+    entries = db.list_entries(t["id"])
+    pairings = db.list_pairings(t["id"])
+    cur = int(t.get("current_round") or 0)
+    if hasta and hasta > 0:
+        pairings = [p for p in pairings if int(p["round"]) <= hasta]
+    tbs = db.tournament_tiebreaks(t)
+    rows = tiebreaks.compute_standings(t, entries, pairings, tbs, cat or "todos")
+    return templates.TemplateResponse(request, "public/clasificacion.html", {
+        "t": t, "rows": rows, "tbs": tbs, "tb_labels": tiebreaks.TIEBREAK_LABELS,
+        "filter_groups": tiebreaks.filter_groups(), "cat": cat or "todos",
+        "cat_label": categories.filter_label(cat or "todos"), "app_name": APP_NAME,
+        "entries": entries, "cur": cur, "hasta": hasta if hasta and hasta < cur else 0,
+    })
+
+
+@app.get("/p/{token}/ronda/{n}", response_class=HTMLResponse)
+def pub_ronda(request: Request, token: str, n: int):
+    t = db.get_tournament_by_token(token)
+    if not t:
+        return templates.TemplateResponse(request, "public/no_encontrado.html", {"app_name": APP_NAME}, status_code=404)
+    entries = db.list_entries(t["id"])
+    emap = {e["id"]: e for e in entries}
+    rows = db.list_pairings(t["id"], n)
+    cur = int(t.get("current_round") or 0)
+    view = []
+    for p in rows:
+        if p["bye_type"]:
+            view.append({"board": None, "white": emap.get(p["white_id"]), "black": None,
+                         "result_txt": BYE_LABELS.get(p["bye_type"], p["bye_type"]), "bye": True, "p": p})
+        else:
+            res = p["result"] or ""
+            view.append({"board": p["board"], "white": emap.get(p["white_id"]), "black": emap.get(p["black_id"]),
+                         "result_txt": RESULT_LABELS.get(res, "—") if res else "—", "bye": False, "p": p})
+    return templates.TemplateResponse(request, "public/ronda.html", {
+        "t": t, "n": n, "view": view, "entries": entries, "cur": cur, "emap": emap,
+        "has_rows": bool(rows), "total_rounds": int(t.get("rounds") or 0),
+        "complete": bool(rows) and db.round_complete(t["id"], n), "app_name": APP_NAME,
+    })
+
+
+@app.get("/p/{token}/proximas", response_class=HTMLResponse)
+def pub_proximas(request: Request, token: str):
+    t = db.get_tournament_by_token(token)
+    if not t:
+        return templates.TemplateResponse(request, "public/no_encontrado.html", {"app_name": APP_NAME}, status_code=404)
+    entries = db.list_entries(t["id"])
+    emap = {e["id"]: e for e in entries}
+    cur = int(t.get("current_round") or 0)
+    total = int(t.get("rounds") or 0)
+    status, next_round = _status(t, entries)
+    next_rows = []
+    if status == "inscripcion":
+        next_round = 1
+    elif status == "en_curso" and cur > 0 and db.round_complete(t["id"], cur) and cur < total:
+        next_round = cur + 1
+    elif status == "en_curso":
+        next_round = cur
+    else:
+        next_round = 0
+    if next_round:
+        rows = db.list_pairings(t["id"], next_round)
+        for p in rows:
+            if p["bye_type"]:
+                next_rows.append({"board": None, "white": emap.get(p["white_id"]), "black": None,
+                                  "bye_txt": BYE_LABELS.get(p["bye_type"], p["bye_type"]), "bye": True, "p": p})
+            else:
+                next_rows.append({"board": p["board"], "white": emap.get(p["white_id"]),
+                                  "black": emap.get(p["black_id"]), "bye_txt": "", "bye": False,
+                                  "result": p["result"] or "", "p": p})
+    rounds_info = [ln.strip() for ln in (t.get("rounds_info") or "").splitlines() if ln.strip()]
+    return templates.TemplateResponse(request, "public/proximas.html", {
+        "t": t, "next_round": next_round, "next_rows": next_rows, "status": status, "cur": cur,
+        "total_rounds": total, "rounds_info": rounds_info, "entries": entries, "emap": emap,
+        "app_name": APP_NAME, "has_next": bool(next_rows),
+    })
+
+
+@app.get("/p/{token}/jugadores", response_class=HTMLResponse)
+def pub_jugadores(request: Request, token: str):
+    t = db.get_tournament_by_token(token)
+    if not t:
+        return templates.TemplateResponse(request, "public/no_encontrado.html", {"app_name": APP_NAME}, status_code=404)
+    entries = db.list_entries(t["id"])
+    season = _season(t)
+    for e in entries:
+        e["labels"] = categories.labels(e, season)
+    return templates.TemplateResponse(request, "public/jugadores.html", {
+        "t": t, "entries": entries, "app_name": APP_NAME, "cur": int(t.get("current_round") or 0),
+    })
+
+
+@app.get("/p/{token}/jugador/{eid}", response_class=HTMLResponse)
+def pub_jugador(request: Request, token: str, eid: int):
+    t = db.get_tournament_by_token(token)
+    if not t:
+        return templates.TemplateResponse(request, "public/no_encontrado.html", {"app_name": APP_NAME}, status_code=404)
+    entries = db.list_entries(t["id"])
+    emap = {e["id"]: e for e in entries}
+    e = emap.get(eid)
+    if not e:
+        return templates.TemplateResponse(request, "public/no_encontrado.html", {"app_name": APP_NAME}, status_code=404)
+    pairings = db.list_pairings(t["id"])
+    recs, last_round = tiebreaks.build_records(t, entries, pairings)
+    rec = recs[eid]
+    tbs = db.tournament_tiebreaks(t)
+    table = tiebreaks.compute_standings(t, entries, pairings, tbs)
+    pos = next((r for r in table if r["entry_id"] == eid), None)
+    history = []
+    for r in range(1, last_round + 1):
+        kind = rec["kind"].get(r)
+        if kind is None:
+            continue
+        opp = emap.get(rec["opp"].get(r)) if rec["opp"].get(r) else None
+        if kind == "game":
+            res_txt = "1" if rec["pts"].get(r, 0) >= float(t.get("points_win", 1)) - 1e-9 else (
+                "0" if rec["pts"].get(r, 0) <= float(t.get("points_loss", 0)) + 1e-9 else "½")
+            color = "Blancas" if rec["color"].get(r) == "w" else "Negras"
+        elif kind.startswith("forfeit"):
+            res_txt = "1 (incomp.)" if kind == "forfeit_win" else "0 (incomp.)"
+            color = "Blancas" if rec["color"].get(r) == "w" else "Negras"
+        elif kind == "pab":
+            res_txt, color = "PAB", "—"
+        elif kind == "half":
+            res_txt, color = "½ bye", "—"
+        else:
+            res_txt, color = "0 bye", "—"
+        history.append({"round": r, "opp": opp, "color": color, "result": res_txt, "pts": rec["pts"].get(r, 0)})
+    cur = int(t.get("current_round") or 0)
+    total = int(t.get("rounds") or 0)
+    next_game = None
+    if cur > 0 and db.round_complete(t["id"], cur) and cur < total:
+        nxt = cur + 1
+    elif cur > 0 and not db.round_complete(t["id"], cur):
+        nxt = cur
+    elif cur == 0:
+        nxt = 1
+    else:
+        nxt = 0
+    if nxt:
+        for p in pairings:
+            if p["round"] == nxt and eid in (p["white_id"], p["black_id"]) and not p["bye_type"]:
+                opp = emap.get(p["black_id"] if p["white_id"] == eid else p["white_id"])
+                next_game = {"round": nxt, "board": p["board"], "opp": opp,
+                             "color": "Blancas" if p["white_id"] == eid else "Negras",
+                             "opp_color": "Negras" if p["white_id"] == eid else "Blancas"}
+            elif p["round"] == nxt and p["bye_type"]:
+                if eid in (p["white_id"], p["black_id"]):
+                    next_game = {"round": nxt, "board": None, "opp": None,
+                                 "color": BYE_LABELS.get(p["bye_type"], ""), "opp_color": ""}
+    season = _season(t)
+    return templates.TemplateResponse(request, "public/jugador.html", {
+        "t": t, "e": e, "history": history, "pos": pos, "next_game": next_game,
+        "labels": categories.labels(e, season), "app_name": APP_NAME, "cur": cur,
+        "tbs": tbs, "tb_labels": tiebreaks.TIEBREAK_LABELS,
+    })
+
+
+@app.get("/p/{token}/cuadro", response_class=HTMLResponse)
+def pub_cuadro(request: Request, token: str):
+    t = db.get_tournament_by_token(token)
+    if not t:
+        return templates.TemplateResponse(request, "public/no_encontrado.html", {"app_name": APP_NAME}, status_code=404)
+    entries = db.list_entries(t["id"])
+    pairings = db.list_pairings(t["id"])
+    recs, last_round = tiebreaks.build_records(t, entries, pairings)
+    emap = {e["id"]: e for e in entries}
+    tpn_of = {e["id"]: int(e.get("tpn") or 0) for e in entries}
+    win = float(t.get("points_win", 1.0))
+    loss = float(t.get("points_loss", 0.0))
+    matrix = []
+    for e in sorted(entries, key=lambda x: (int(x.get("tpn") or 0), x["id"])):
+        rec = recs[e["id"]]
+        cells = []
+        for r in range(1, last_round + 1):
+            kind = rec["kind"].get(r)
+            if kind is None:
+                cells.append({"txt": "", "cls": ""})
+            elif kind == "game":
+                opp_id = rec["opp"].get(r)
+                opp_tpn = tpn_of.get(opp_id, 0)
+                pts = rec["pts"].get(r, 0)
+                res = "1" if pts >= win - 1e-9 else ("0" if pts <= loss + 1e-9 else "½")
+                col = "B" if rec["color"].get(r) == "b" else "N"
+                cells.append({"txt": f"{col} {res}", "cls": "win" if res == "1" else ("loss" if res == "0" else "draw"),
+                              "opp": opp_id})
+            elif kind.startswith("forfeit"):
+                opp_id = rec["opp"].get(r)
+                col = "B" if rec["color"].get(r) == "b" else "N"
+                res = "+" if kind == "forfeit_win" else "−"
+                cells.append({"txt": f"{col} {res}", "cls": "win" if kind == "forfeit_win" else "loss", "opp": opp_id})
+            elif kind == "pab":
+                cells.append({"txt": "PAB", "cls": "draw", "opp": None})
+            elif kind == "half":
+                cells.append({"txt": "½B", "cls": "draw", "opp": None})
+            else:
+                cells.append({"txt": "0B", "cls": "", "opp": None})
+        matrix.append({"entry": e, "cells": cells, "score": rec["score"]})
+    return templates.TemplateResponse(request, "public/cuadro.html", {
+        "t": t, "matrix": matrix, "rounds": list(range(1, last_round + 1)),
+        "emap": emap, "app_name": APP_NAME, "cur": int(t.get("current_round") or 0),
+    })
+
+
+# ====================================================================== API
+
+@app.get("/api/fide")
+def api_fide(q: str = ""):
+    players, notice = fide.buscar(q)
+    return JSONResponse({"players": players, "notice": notice})
+
+
+@app.get("/qr.svg")
+def qr_svg(data: str, scale: int = 4):
+    svg = publish.qr_svg(data, scale=max(2, min(scale, 10)))
+    return Response(content=svg, media_type="image/svg+xml",
+                    headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/qr.png")
+def qr_png(data: str, scale: int = 8):
+    return Response(content=publish.qr_png(data, scale=max(4, min(scale, 16))), media_type="image/png")

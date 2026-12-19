@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Nuevo torneo · {{ app_name }}{% endblock %}
+{% block nav %}<a href="/admin">← Torneos</a>{% endblock %}
+{% block content %}
+<h1>Nuevo torneo</h1>
+<p class="muted small">Lo primero es definir el torneo: tipo, fechas, rondas y desempates. Podrás editarlo mientras no haya empezado.</p>
+
+<form method="post" action="/admin/nuevo" class="card">
+  <div class="field">
+    <label for="name">Nombre del torneo *</label>
+    <input type="text" id="name" name="name" required placeholder="Ej.: Torneo de Navidad del Club Ébano" autofocus>
+  </div>
+
+  <div class="field">
+    <label>Tipo de torneo</label>
+    <div class="row">
+      <label class="check"><input type="radio" name="type" value="suizo" checked> <span><b>Suizo</b> — emparejamiento FIDE (holandés) por puntuación</span></label>
+      <label class="check"><input type="radio" name="type" value="liga"> <span><b>Liga</b> — todos contra todos (round robin)</span></label>
+    </div>
+  </div>
+
+  <div class="field-row">
+    <div class="field"><label for="start_date">Fecha de inicio</label><input type="date" id="start_date" name="start_date"></div>
+    <div class="field"><label for="end_date">Fecha de fin</label><input type="date" id="end_date" name="end_date"></div>
+  </div>
+
+  <div class="field-row">
+    <div class="field"><label for="venue">Lugar</label><input type="text" id="venue" name="venue" placeholder="Local del club, colegio…"></div>
+    <div class="field"><label for="city">Ciudad</label><input type="text" id="city" name="city" placeholder="Ej.: Santa Cruz de Tenerife"></div>
+  </div>
+
+  <div class="field-row">
+    <div class="field"><label for="time_control">Ritmo de juego</label><input type="text" id="time_control" name="time_control" placeholder="Ej.: 10+5, 90+30, 5 minutos"></div>
+    <div class="field">
+      <label for="rounds">Número de rondas <span class="muted">(suizo)</span></label>
+      <input type="number" id="rounds" name="rounds" value="7" min="1" max="23">
+    </div>
+  </div>
+
+  <div class="field" id="liga-opts">
+    <label class="check"><input type="checkbox" name="double_round" value="1"> <span>Liga a doble vuelta (ida y vuelta)</span></label>
+    <div class="field" style="max-width:260px">
+      <label for="league_bye_points">Puntos por descanso en liga (jugador impar)</label>
+      <input type="number" id="league_bye_points" name="league_bye_points" value="0" step="0.5" min="0" max="1">
+    </div>
+    <p class="muted small">En liga el número de rondas se calcula solo: n−1 (o n si el número de jugadores es impar; el doble si es ida y vuelta).</p>
+  </div>
+
+  <div class="field" id="suizo-opts">
+    <label>Color del jugador nº 1 (dorsal 1) en la ronda 1</label>
+    <div class="row">
+      <label class="check"><input type="radio" name="initial_color" value="white" checked> <span>Blancas</span></label>
+      <label class="check"><input type="radio" name="initial_color" value="black"> <span>Negras</span></label>
+    </div>
+    <p class="muted small">El reglamento FIDE deja elegir o sortear; el resto de colores los asigna el sistema holandés.</p>
+  </div>
+
+  <div class="field">
+    <label for="rounds_info">Horario / fechas de cada ronda <span class="muted">(una por línea, opcional)</span></label>
+    <textarea id="rounds_info" name="rounds_info" rows="3" placeholder="Ronda 1 — sábado 10:00&#10;Ronda 2 — sábado 12:00&#10;Ronda 3 — sábado 16:00"></textarea>
+  </div>
+
+  <div class="field">
+    <label>Desempates (se aplican en este orden)</label>
+    <div class="grid two">
+      {% for tb in tb_order %}
+      <label class="check">
+        <input type="checkbox" name="tiebreaks_sel" value="{{ tb }}" {% if tb in default_tbs %}checked{% endif %}>
+        <span>{{ tb_labels[tb] }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    <p class="muted small">Recomendado para suizo de club: Buchholz Cut-1, Buchholz, Sonneborn-Berger, Encuentro directo y Victorias con negras.
+      En liga no se usa Buchholz: elige Encuentro directo, Sonneborn-Berger, Victorias…</p>
+  </div>
+
+  <details>
+    <summary>Opciones avanzadas de puntuación</summary>
+    <div class="field-row three" style="margin-top:10px">
+      <div class="field"><label for="bye_points">Puntos del bye (suizo)</label><input type="number" id="bye_points" name="bye_points" value="1" step="0.5" min="0" max="1"></div>
+    </div>
+  </details>
+
+  <div class="row" style="margin-top:14px">
+    <button class="btn primary" type="submit">Crear torneo y pasar a jugadores</button>
+    <a class="btn" href="/admin">Cancelar</a>
+  </div>
+</form>
+
+<script>
+(function () {
+  const radios = document.querySelectorAll('input[name=type]');
+  function update() {
+    const liga = document.querySelector('input[name=type]:checked').value === 'liga';
+    document.getElementById('liga-opts').style.display = liga ? '' : 'none';
+    document.getElementById('suizo-opts').style.display = liga ? 'none' : '';
+    const rounds = document.getElementById('rounds');
+    rounds.disabled = liga;
+    if (liga) rounds.removeAttribute('required');
+  }
+  radios.forEach(r => r.addEventListener('change', update));
+  update();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Editar {{ t.name }} · {{ app_name }}{% endblock %}
+{% block nav %}
+<a href="/admin/torneo/{{ t.id }}">← {{ t.name }}</a><a href="/admin">Torneos</a>
+{% endblock %}
+{% block content %}
+<h1>Editar torneo</h1>
+<form method="post" action="/admin/torneo/{{ t.id }}/editar" class="card">
+  <div class="field">
+    <label for="name">Nombre del torneo *</label>
+    <input type="text" id="name" name="name" required value="{{ t.name }}">
+  </div>
+  <div class="row small muted" style="margin-bottom:10px">
+    <span class="badge">{{ 'Suizo' if t.type == 'suizo' else 'Liga' }}</span>
+    <span>El tipo de torneo no se cambia después de crearlo.</span>
+  </div>
+  <div class="field-row">
+    <div class="field"><label for="start_date">Fecha de inicio</label><input type="date" id="start_date" name="start_date" value="{{ t.start_date }}"></div>
+    <div class="field"><label for="end_date">Fecha de fin</label><input type="date" id="end_date" name="end_date" value="{{ t.end_date }}"></div>
+  </div>
+  <div class="field-row">
+    <div class="field"><label for="venue">Lugar</label><input type="text" id="venue" name="venue" value="{{ t.venue }}"></div>
+    <div class="field"><label for="city">Ciudad</label><input type="text" id="city" name="city" value="{{ t.city }}"></div>
+  </div>
+  <div class="field-row">
+    <div class="field"><label for="time_control">Ritmo de juego</label><input type="text" id="time_control" name="time_control" value="{{ t.time_control }}"></div>
+    {% if t.type == 'suizo' %}
+    <div class="field"><label for="rounds">Número de rondas</label><input type="number" id="rounds" name="rounds" value="{{ t.rounds }}" min="1" max="23" {% if t.current_round %}disabled{% endif %}></div>
+    {% endif %}
+  </div>
+  {% if t.type == 'liga' %}
+  <div class="field">
+    <label class="check"><input type="checkbox" name="double_round" value="1" {% if t.double_round %}checked{% endif %}> <span>Liga a doble vuelta (ida y vuelta)</span></label>
+    <div class="field" style="max-width:260px">
+      <label for="league_bye_points">Puntos por descanso</label>
+      <input type="number" id="league_bye_points" name="league_bye_points" value="{{ t.league_bye_points }}" step="0.5" min="0" max="1">
+    </div>
+  </div>
+  {% else %}
+  <div class="field">
+    <label>Color del jugador nº 1 en la ronda 1</label>
+    <div class="row">
+      <label class="check"><input type="radio" name="initial_color" value="white" {% if t.initial_color == 'white' %}checked{% endif %}> <span>Blancas</span></label>
+      <label class="check"><input type="radio" name="initial_color" value="black" {% if t.initial_color == 'black' %}checked{% endif %}> <span>Negras</span></label>
+    </div>
+    <div class="field" style="max-width:260px;margin-top:8px">
+      <label for="bye_points">Puntos del bye (descanso)</label>
+      <input type="number" id="bye_points" name="bye_points" value="{{ t.bye_points }}" step="0.5" min="0" max="1">
+    </div>
+  </div>
+  {% endif %}
+  <div class="field">
+    <label for="rounds_info">Horario / fechas de cada ronda</label>
+    <textarea id="rounds_info" name="rounds_info" rows="3">{{ t.rounds_info }}</textarea>
+  </div>
+  <div class="field">
+    <label>Desempates (orden de la lista)</label>
+    <div class="grid two">
+      {% for tb in tb_order %}
+      <label class="check">
+        <input type="checkbox" name="tiebreaks_sel" value="{{ tb }}" {% if tb in t.tiebreaks_d %}checked{% endif %}>
+        <span>{{ tb_labels[tb] }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="row">
+    <button class="btn primary" type="submit">Guardar cambios</button>
+    <a class="btn" href="/admin/torneo/{{ t.id }}">Cancelar</a>
+  </div>
+</form>
+
+<form method="post" action="/admin/torneo/{{ t.id }}/borrar" data-confirm="¿Seguro que quieres borrar el torneo con todos sus jugadores y rondas?" class="card tight">
+  <div class="row between">
+    <span class="muted small">Borrar el torneo elimina jugadores, emparejamientos y resultados.</span>
+    <button class="btn small danger" type="submit">Borrar torneo</button>
+  </div>
+</form>
+{% endblock %}

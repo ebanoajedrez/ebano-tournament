@@ -1,0 +1,86 @@
+name: construir
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  construir:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            artifact: EbanoTournament-linux-x86_64
+            engine_pkg: bbpPairings-v6.0.0-x86_64-pc-linux.tar.gz
+            engine_dst: bin/bbpPairings
+          - os: windows-2022
+            artifact: EbanoTournament-windows-x86_64
+            engine_pkg: bbpPairings-v6.0.0-x86_64-pc-windows.zip
+            engine_dst: bin/bbpPairings.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Descargar motor bbpPairings
+        shell: bash
+        run: |
+          curl -sL -o engine.pkg "https://github.com/BieremaBoyzProgramming/bbpPairings/releases/download/v6.0.0/${{ matrix.engine_pkg }}"
+          mkdir -p engine_tmp bin
+          if [[ "${{ matrix.engine_pkg }}" == *.zip ]]; then
+            unzip -oq engine.pkg -d engine_tmp
+          else
+            tar xzf engine.pkg -C engine_tmp
+          fi
+          f=$(find engine_tmp -name "bbpPairings.exe" | head -1)
+          cp "$f" "${{ matrix.engine_dst }}"
+          chmod +x "${{ matrix.engine_dst }}" || true
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install . pyinstaller pytest
+
+      - name: Pruebas
+        run: pytest -q tests/
+
+      - name: Empaquetar
+        run: pyinstaller --noconfirm EbanoTournament.spec
+
+      - name: Comprimir (Linux)
+        if: runner.os == 'Linux'
+        run: tar -C dist -czf ${{ matrix.artifact }}.tar.gz EbanoTournament
+
+      - name: Comprimir (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path dist/EbanoTournament -DestinationPath ${{ matrix.artifact }}.zip
+
+      - name: Guardar artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}.*
+
+  publicar:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: construir
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Publicar release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/**/EbanoTournament-*.tar.gz
+            dist/**/EbanoTournament-*.zip
+          generate_release_notes: true

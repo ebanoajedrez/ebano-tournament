@@ -1,0 +1,2 @@
+[console_scripts]
+ebano-tournament = etournament.__main__:main

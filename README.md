@@ -1,0 +1,93 @@
+# ÉbanoTournament (♞)
+
+Aplicación para **arbitrar torneos de ajedrez** — suizo FIDE (sistema holandés) y liga —
+con inscripción rápida buscando en la FIDE, emparejamientos, colores, desempates,
+clasificaciones por categoría y **publicación con QR** (red local y enlace público).
+Funciona **sin Internet** en el portátil del árbitro; el enlace público es opcional.
+
+- Licencia: **GPL-3.0-or-later**
+- Autor: Club de Ajedrez Ébano (Tenerife)
+- Motor de emparejamiento: [bbpPairings](https://github.com/BieremaBoyzProgramming/bbpPairings) v6.0.0 (Apache-2.0)
+- Reglas: FIDE C.04 (sistemas suizos, edición 2026) y C.07 (desempates, 2026)
+
+## Arranque rápido
+
+```bash
+./arrancar.sh            # crea el entorno la primera vez y abre http://127.0.0.1:8080/admin
+```
+
+Opciones: `./arrancar.sh --port 9000 --no-browser`.
+
+## Qué hace ya (v0.1)
+
+- **Torneo nuevo** con asistente: tipo (suizo / liga), fechas, lugar, ciudad, ritmo,
+  número de rondas, horario, color inicial, desempates y puntuación.
+- **Jugadores**: buscador FIDE por *apellidos y nombre* (autocompleta nombre, ID, federación,
+  títulos, Elo clásico/rápido/blitz y año de nacimiento, con caché local); alta manual;
+  club; pagado; presentado; retiradas; byes por ronda (½ punto / 0 puntos).
+- **Categorías automáticas**: sub-8 a sub-18, absoluto, veteranos +50/+65, femenino,
+  tramos de Elo (sub-2000, sub-1800, 2000+, 2200+, sin Elo).
+- **Suizo**: emparejamiento FIDE holandés 2026 con bbpPairings, bye de emparejamiento (PAB),
+  byes solicitados, entradas tardías, retirados, orden de mesas FIDE.
+- **Liga**: calendario Berger (simple o doble vuelta), descansos, colores equilibrados
+  (sin tres seguidas; cada pareja con blancas y negras en la ida y vuelta).
+- **Resultados**: entrada rápida por ronda; corrección; incomparecencias.
+- **Clasificación**: BH (Cut-1/Cut-2/Mediano-1/Mediano-2), SB (y Cut-1), encuentro directo,
+  progresiva, victorias, partidas ganadas, partidas/victorias con negras, media de Elo
+  de rivales, dorsal y Elo; gestión de byes e incomparecencias (C.07 §16); clasificación
+  **tras cada ronda** y **filtrada por categoría**.
+- **Público con QR** (`/p/<token>`): portada, clasificación, clasificación por categoría,
+  ronda actual y anteriores, próxima ronda, jugadores inscritos, ficha de jugador
+  (rivales, colores, próxima partida) y cuadro cruzado. Pensado para móvil.
+- **Enlace público** opcional con túnel Cloudflare (se descarga `cloudflared` la primera vez).
+- **TRF** descargable para FIDE/FEDA.
+
+## Estructura
+
+```
+etournament/
+  __main__.py      arranque (uvicorn + navegador)
+  db.py            SQLite (torneos, jugadores, emparejamientos, caché FIDE)
+  categories.py    categorías y filtros
+  league.py        Berger + colores
+  trf.py           TRF para el motor y para FIDE/FEDA
+  swiss.py         motor bbpPairings + generación de rondas
+  tiebreaks.py     clasificación y desempates C.07
+  fide.py          búsqueda de jugadores en ratings.fide.com
+  publish.py       QR, IP local y túnel público
+  web.py           rutas admin/públicas/API
+  templates/       HTML (Jinja2)
+  static/          CSS y JS
+bin/               bbpPairings (Linux) y bbpPairings.exe (Windows)
+tests/             pruebas (pytest)
+docs/              guía del árbitro, instalación, decisiones, análisis
+```
+
+## Pruebas
+
+```bash
+.venv/bin/python -m pytest -q tests/
+```
+
+## Empaquetado
+
+```bash
+./construir.sh       # dist/EbanoTournament/ con ejecutable para Linux
+```
+
+El flujo de GitHub Actions (`.github/workflows/construir.yml`) construye y adjunta los
+paquetes de **Linux x86_64** y **Windows x86_64** a una release al empujar un tag `v*`.
+
+## Documentación
+
+- [docs/GUIA-RAPIDA.md](docs/GUIA-RAPIDA.md) — del torneo vacío a la clasificación en 5 pasos.
+- [docs/INSTALACION.md](docs/INSTALACION.md) — Windows y Linux, datos, copias.
+- [docs/DECISIONES.md](docs/DECISIONES.md) — decisiones de diseño y alcance.
+- [docs/PENDIENTE.md](docs/PENDIENTE.md) — lo que falta (fase 2 y 3).
+- [docs/ANALISIS.md](docs/ANALISIS.md) — análisis previo (reglas, programas existentes).
+
+## Créditos y licencias de terceros
+
+- bbpPairings — © Bierema Boyz Programming, Apache License 2.0 (`bin/bbpPairings-LICENSE.txt`).
+- cloudflared — © Cloudflare, Apache License 2.0 (se descarga solo si se usa el enlace público).
+- Reglas FIDE C.04 y C.07 (handbook.fide.com).

@@ -1,0 +1,44 @@
+# Guía rápida del árbitro
+
+## 1. Crear el torneo
+*Administración → + Nuevo torneo*. El asistente pide:
+- **Nombre** y **tipo**: *Suizo* (emparejamiento FIDE holandés) o *Liga* (todos contra todos).
+- **Fechas**, lugar, ciudad, **ritmo** y **rondas** (en liga se calculan solas: n−1, o n si son impares; marca *doble vuelta* para ida y vuelta).
+- **Color del nº 1** en la ronda 1 (blancas o negras).
+- **Desempates**: marca los que quieras; se aplican en el orden de la lista. Recomendado suizo de club: BH Cut-1, BH, Sonneborn-Berger, Encuentro directo, Victorias con negras. En liga no se usa Buchholz: deja Encuentro directo, Sonneborn-Berger, Victorias…
+- Opcional: horario de cada ronda (una línea por ronda; sale en la página pública).
+
+## 2. Inscribir jugadores
+En *Jugadores*:
+- Escribe en el buscador **apellidos y nombre** (como en la FIDE: «VALLEJO PONS» o «GARCIA, Ana»). Salen los candidatos con federación, Elo y año; elige uno y se rellenan todos los datos. Después pon el **club** (y marca *Jugadora* si procede) y pulsa **Añadir jugador**.
+- Sin Internet, rellena los campos a mano.
+- La app calcula la categoría (sub-8…sub-18, veteranos +50/+65, femenino, tramos de Elo) por el año de nacimiento y el Elo.
+- En la tabla: **Presente/No presentado** (los no presentados no se emparejan), **Retirar/Reincorporar** (el retirado deja de emparejarse; sus rondas cuentan como bye de 0), **Pagado**, **Borrar** (solo antes de empezar) y **Bye r.N** (½ punto o 0 puntos para la próxima ronda).
+- Antes de la ronda 1 los dorsales (TPN) se ordenan solos por Elo, título y nombre.
+
+## 3. Emparejar y pasar resultados
+- *Emparejar ronda N* (botón dorado). El suizo usa bbpPairings (holandés FIDE 2026); la liga genera su calendario Berger con colores equilibrados.
+- En la ronda: introducir resultados (1-0, 0-1, ½-½, 1-0/0-1 por incomparecencia) y **Guardar resultados**.
+- No se puede emparejar la ronda siguiente hasta cerrar la anterior.
+- *Deshacer ronda* solo si aún no tiene resultados.
+- Los colores de cada jugador (N = blancas, B = negras, P = descanso, D = bye) se ven en la clasificación.
+
+## 4. Clasificación y desempates
+- *Clasificación* muestra posición, puntos, desempates, colores y filtro por categoría. El filtro **solo muestra** esa categoría; los desempates siguen calculándose con todos los rivales.
+- Las pestañas *Tras ronda 1, 2…* muestran la clasificación de cada momento.
+- Se aplican las reglas de byes e incomparecencias de FIDE C.07 §16.
+
+## 5. Publicar con QR y enlace
+En *QR y enlace*:
+- **QR local**: los móviles conectados a la misma Wi-Fi (o al hotspot del portátil) entran a la portada. Funciona sin Internet.
+- **QR público**: pulsa *Abrir enlace público*; se descarga `cloudflared` la primera vez y obtienes una dirección `https://….trycloudflare.com` para compartir con cualquiera. Se cierra al apagar la app.
+- Hay QR por página: portada, clasificación, próxima ronda, ronda actual y jugadores.
+- La portada enlaza con todo: clasificación general, por categorías, próxima ronda, rondas pasadas, inscritos, ficha de cada jugador y cuadro cruzado.
+
+## Después del torneo
+- *Descargar TRF* para el informe FIDE/FEDA.
+- Los datos quedan en `~/.local/share/EbanoTournament/ebano.db` (Linux) o `%LOCALAPPDATA%\EbanoTournament\ebano.db` (Windows): copia ese archivo como respaldo.
+
+## Notas
+- Si el móvil no carga la página local: comprueba que está en la misma Wi-Fi y que el cortafuegos del portátil permite el puerto 8080 (en Windows sale un aviso la primera vez: permitir en redes privadas).
+- El reparto de premios, la inscripción online con pago y los equipos están en la fase 2 (ver PENDIENTE.md).

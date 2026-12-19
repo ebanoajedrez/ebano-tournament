@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}{{ e.name }} · {{ t.name }}{% endblock %}
+{% block bodyclass %}pub{% endblock %}
+{% block nav %}
+<a href="/p/{{ t.token }}">← {{ t.name }}</a>
+<a href="/p/{{ t.token }}/clasificacion">Clasificación</a>
+<a href="/p/{{ t.token }}/jugadores">Jugadores</a>
+{% endblock %}
+{% block content %}
+<div class="hero">
+  <span class="pill">{{ 'Suizo' if t.type == 'suizo' else 'Liga' }}{% if cur %} · ronda {{ cur }}{% endif %}</span>
+  <h1>{{ e.name }}{% if e.title %} <span class="badge gold">{{ e.title }}</span>{% endif %}</h1>
+  <div class="meta">
+    {% if e.club %}<span>♟ {{ e.club }}</span>{% endif %}
+    {% if e.rating %}<span>Elo {{ e.rating }}</span>{% endif %}
+    {% if e.fed %}<span>{{ e.fed }}</span>{% endif %}
+    {% for lb in labels %}<span>{{ lb }}</span>{% endfor %}
+  </div>
+</div>
+
+<div class="grid two">
+  <div class="card">
+    <h2 style="margin-top:0">Clasificación</h2>
+    {% if pos and cur > 0 %}
+      <div class="row" style="align-items:baseline;gap:14px">
+        <div><span class="muted small">Puesto</span><div class="big-score">{{ pos.position }}º</div></div>
+        <div><span class="muted small">Puntos</span><div class="big-score">{{ '%.1f'|format(pos.score) }}</div></div>
+      </div>
+      <div class="row" style="margin-top:10px;gap:6px">
+        {% for tb in tbs %}
+          <span class="badge">{{ tb_labels[tb] }}: {{ '%.1f'|format(pos.tbs[tb]) if tb in ['BH','BH-C1','BH-C2','BH-M1','BH-M2','SB','SB-C1','PS','ARO'] else (pos.tbs[tb]|int) }}</span>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted">Aún no hay clasificación.</p>
+    {% endif %}
+    <div class="row" style="margin-top:12px">
+      <a class="btn small primary" href="/p/{{ t.token }}/clasificacion">Clasificación completa</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Próxima partida</h2>
+    {% if next_game %}
+      <p style="margin:.3rem 0"><span class="badge green">Ronda {{ next_game.round }}</span>
+        {% if next_game.board %} · Mesa <b>{{ next_game.board }}</b>{% endif %}</p>
+      {% if next_game.opp %}
+        <p style="font-size:1.1rem;margin:.3rem 0"><b>{{ next_game.color }}</b> contra
+          <a href="/p/{{ t.token }}/jugador/{{ next_game.opp.id }}"><b>{{ next_game.opp.name }}</b></a>
+          {% if next_game.opp.rating %}<span class="muted">({{ next_game.opp.rating }})</span>{% endif %}
+        </p>
+      {% else %}
+        <p>{{ next_game.color }}</p>
+      {% endif %}
+    {% elif not cur %}
+      <p class="muted">El torneo todavía no ha empezado.</p>
+    {% else %}
+      <p class="muted">Todavía no hay emparejamiento publicado.</p>
+    {% endif %}
+    <a class="btn small" href="/p/{{ t.token }}/proximas">Ver toda la próxima ronda</a>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Trayectoria</h2>
+  {% if history %}
+  <div class="table-wrap">
+    <table class="table-big">
+      <thead><tr><th class="center">Ronda</th><th>Rival</th><th>Color</th><th class="center">Resultado</th></tr></thead>
+      <tbody>
+      {% for h in history %}
+        <tr>
+          <td class="center"><b>{{ h.round }}</b></td>
+          <td>{% if h.opp %}<a href="/p/{{ t.token }}/jugador/{{ h.opp.id }}"><b>{{ h.opp.name }}</b></a>{% if h.opp.rating %} <span class="small muted">{{ h.opp.rating }}</span>{% endif %}{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td>{{ h.color }}</td>
+          <td class="center result {% if h.result == '1' or h.result == 'PAB' %}res-win{% elif h.result == '0' or h.result == '0 bye' %}res-loss{% endif %}">{{ h.result }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted">Todavía no ha jugado ninguna partida.</p>
+  {% endif %}
+</div>
+{% endblock %}

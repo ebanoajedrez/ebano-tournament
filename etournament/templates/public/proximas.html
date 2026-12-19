@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Próxima ronda · {{ t.name }}{% endblock %}
+{% block bodyclass %}pub{% endblock %}
+{% block nav %}
+<a href="/p/{{ t.token }}">← {{ t.name }}</a>
+<a href="/p/{{ t.token }}/clasificacion">Clasificación</a>
+<a href="/p/{{ t.token }}/jugadores">Jugadores</a>
+{% endblock %}
+{% block content %}
+{% set tab = 'proximas' %}
+
+<div class="hero">
+  <span class="pill">{% if status == 'inscripcion' %}Inscripción abierta{% elif status == 'finalizado' %}Torneo finalizado{% else %}En juego{% endif %}</span>
+  <h1>{{ t.name }}</h1>
+  <div class="meta">
+    <span>{% if next_round and has_next %}Ronda {{ next_round }}{% if total_rounds %} de {{ total_rounds }}{% endif %}{% else %}Próxima ronda{% endif %}</span>
+    {% if t.rounds_info %}<span>Consulta el horario abajo</span>{% endif %}
+  </div>
+</div>
+
+{% include "public/_tabs.html" %}
+
+<div class="card">
+  {% if status == 'inscripcion' %}
+    <p class="muted">El torneo todavía no ha empezado. En cuanto el árbitro publique la ronda 1, aquí verás las mesas y los colores.</p>
+  {% elif status == 'finalizado' %}
+    <p class="muted">El torneo ha terminado. Consulta la <a href="/p/{{ t.token }}/clasificacion">clasificación final</a> o el <a href="/p/{{ t.token }}/cuadro">cuadro cruzado</a>.</p>
+  {% elif has_next %}
+    {% if next_round == cur %}
+      <h2 style="margin-top:0">Ronda {{ next_round }} · en juego</h2>
+      <p class="muted small">Los resultados se actualizan según los introduce el árbitro.</p>
+    {% else %}
+      <h2 style="margin-top:0">Ronda {{ next_round }} · emparejamientos publicados</h2>
+    {% endif %}
+    <div class="table-wrap">
+      <table class="table-big">
+        <thead><tr><th class="center">Mesa</th><th>Blancas</th><th class="center">Resultado</th><th>Negras</th></tr></thead>
+        <tbody>
+        {% for row in next_rows %}
+          {% if not row.bye %}
+          <tr>
+            <td class="center"><b>{{ row.board }}</b></td>
+            <td><a href="/p/{{ t.token }}/jugador/{{ row.white.id }}"><b>{{ row.white.name }}</b></a>
+              <span class="small muted">{{ row.white.rating or '' }}</span></td>
+            <td class="center result">{{ row.result if row.result else '—' }}</td>
+            <td><a href="/p/{{ t.token }}/jugador/{{ row.black.id }}"><b>{{ row.black.name }}</b></a>
+              <span class="small muted">{{ row.black.rating or '' }}</span></td>
+          </tr>
+          {% endif %}
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% set byes = next_rows|selectattr('bye')|list %}
+    {% if byes %}
+      <div style="margin-top:10px">
+        <h3>Descansos</h3>
+        <ul class="small" style="margin:.2rem 0 0;padding-left:18px">
+          {% for row in byes %}<li><b>{{ row.white.name }}</b> — {{ row.bye_txt }}</li>{% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+  {% else %}
+    <p class="muted">La próxima ronda todavía no está publicada. Se mostrará aquí en cuanto el árbitro la empareje.</p>
+  {% endif %}
+</div>
+
+{% if rounds_info %}
+<div class="card">
+  <h2 style="margin-top:0">Horario de rondas</h2>
+  <ul style="margin:.2rem 0 0;padding-left:18px">
+    {% for ln in rounds_info %}<li>{{ ln }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if cur %}
+<div class="card tight">
+  <div class="row between">
+    <span class="muted small">Rondas ya publicadas: {{ cur }} de {{ total_rounds or '—' }}</span>
+    <a class="btn small" href="/p/{{ t.token }}/ronda/{{ cur }}">Ver ronda {{ cur }}</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

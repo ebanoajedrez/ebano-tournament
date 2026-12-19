@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Clasificación · {{ t.name }}{% endblock %}
+{% block bodyclass %}pub{% endblock %}
+{% block nav %}
+<a href="/p/{{ t.token }}">← {{ t.name }}</a>
+<a href="/p/{{ t.token }}/proximas">Próxima ronda</a>
+<a href="/p/{{ t.token }}/jugadores">Jugadores</a>
+{% endblock %}
+{% block content %}
+{% set tab = 'clasificacion' %}
+
+<div class="hero">
+  <span class="pill">{% if t.type == 'suizo' %}Suizo{% else %}Liga{% endif %}{% if t.current_round %} · ronda {{ t.current_round }}{% endif %}</span>
+  <h1>{{ t.name }}</h1>
+  <div class="meta"><span>Clasificación{% if cat != 'todos' %} · {{ cat_label }}{% endif %}{% if hasta %} tras la ronda {{ hasta }}{% elif cur %} tras la ronda {{ cur }}{% endif %}</span></div>
+</div>
+
+{% include "public/_tabs.html" %}
+
+<form method="get" class="card tight">
+  <div class="row">
+    <label for="cat" style="margin:0">Clasificación de:</label>
+    <select id="cat" name="cat" data-autosubmit style="max-width:250px">
+      <option value="todos" {% if cat == 'todos' %}selected{% endif %}>Todos los jugadores</option>
+      {% for g in filter_groups %}
+      <optgroup label="{{ g.name }}">
+        {% for f in g['items'] %}
+        <option value="{{ f.slug }}" {% if cat == f.slug %}selected{% endif %}>{{ f.label }}</option>
+        {% endfor %}
+      </optgroup>
+      {% endfor %}
+    </select>
+    <noscript><button class="btn small" type="submit">Ver</button></noscript>
+  </div>
+</form>
+
+{% if cur > 1 %}
+<div class="tabs">
+  {% for n in range(1, cur + 1) %}
+    <a href="/p/{{ t.token }}/clasificacion?cat={{ cat }}{% if n < cur %}&hasta={{ n }}{% endif %}"
+       class="{{ 'active' if (hasta == n) or (hasta == 0 and n == cur) else '' }}">Tras ronda {{ n }}</a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="card">
+  {% if not rows %}
+    <p class="muted">Aún no hay resultados para esta clasificación.</p>
+  {% else %}
+  <div class="table-wrap">
+    <table class="table-big">
+      <thead>
+        <tr>
+          <th class="num">Pos</th><th>Jugador</th>
+          <th class="num">Pts</th>
+          {% for tb in tbs %}<th class="num" title="{{ tb_labels[tb] }}">{{ tb }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td class="num pos {{ 'first' if r.position == 1 else '' }}">{{ r.position }}</td>
+          <td>
+            <a href="/p/{{ t.token }}/jugador/{{ r.entry_id }}"><b>{{ r.entry.name }}</b></a>
+            {% if r.entry.title %}<span class="badge gold">{{ r.entry.title }}</span>{% endif %}
+            <div class="small muted">
+              {% if r.entry.club %}{{ r.entry.club }}{% endif %}
+              {% if r.entry.club and r.entry.rating %} · {% endif %}
+              {% if r.entry.rating %}Elo {{ r.entry.rating }}{% endif %}
+              {% if r.category and r.category != 'Absoluto' %} · {{ r.category }}{% endif %}
+            </div>
+          </td>
+          <td class="num score">{{ '%.1f'|format(r.score) }}</td>
+          {% for tb in tbs %}
+          <td class="num mono">{{ '%.1f'|format(r.tbs[tb]) if tb in ['BH','BH-C1','BH-C2','BH-M1','BH-M2','SB','SB-C1','PS','ARO'] else (r.tbs[tb]|int) }}</td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted small" style="margin-top:10px">Desempates: {% for tb in tbs %}{{ tb_labels[tb] }}{% if not loop.last %} → {% endif %}{% endfor %}.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}{{ t.name }}{% endblock %}
+{% block bodyclass %}pub{% endblock %}
+{% block nav %}<span class="muted" style="color:#cfc9bd">Torneo en directo</span>{% endblock %}
+{% block content %}
+{% set tab = 'inicio' %}
+
+<div class="hero">
+  <span class="pill">
+    {% if status == 'inscripcion' %}Inscripción abierta
+    {% elif status == 'en_curso' %}En juego · ronda {{ cur }}{% if last_complete %} terminada{% endif %}
+    {% else %}Torneo finalizado{% endif %}
+  </span>
+  <h1>{{ t.name }}</h1>
+  <div class="meta">
+    <span class="badge {{ 'green' if t.type == 'suizo' else 'blue' }}">{{ 'Suizo' if t.type == 'suizo' else 'Liga' }}</span>
+    {% if t.start_date %}<span>📅 {{ t.start_date }}{% if t.end_date and t.end_date != t.start_date %} → {{ t.end_date }}{% endif %}</span>{% endif %}
+    {% if t.venue or t.city %}<span>📍 {{ t.venue }}{% if t.venue and t.city %} · {% endif %}{{ t.city }}</span>{% endif %}
+    <span>♟ {{ entries|length }} jugadores</span>
+    {% if t.rounds %}<span>🔁 {{ t.rounds }} rondas</span>{% endif %}
+    {% if t.time_control %}<span>⏱ {{ t.time_control }}</span>{% endif %}
+  </div>
+</div>
+
+{% include "public/_tabs.html" %}
+
+<div class="grid two">
+  <div class="card">
+    <h2 style="margin-top:0">Clasificación</h2>
+    {% if top and cur > 0 %}
+    <div class="table-wrap">
+      <table class="compact">
+        <thead><tr><th class="num">#</th><th>Jugador</th><th class="num">Pts</th></tr></thead>
+        <tbody>
+        {% for r in top %}
+          <tr>
+            <td class="num pos {{ 'first' if loop.first else '' }}">{{ r.position }}</td>
+            <td><a href="/p/{{ t.token }}/jugador/{{ r.entry_id }}"><b>{{ r.entry.name }}</b></a>
+              <div class="small muted">{{ r.entry.club or '' }}{% if r.entry.club and r.entry.rating %} · {% endif %}{{ r.entry.rating or '' }}</div>
+            </td>
+            <td class="num score">{{ '%.1f'|format(r.score) }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <a class="btn small primary" href="/p/{{ t.token }}/clasificacion">Clasificación completa</a>
+      <a class="btn small" href="/p/{{ t.token }}/cuadro">Cuadro cruzado</a>
+    </div>
+    {% else %}
+      <p class="muted">Todavía no hay resultados. La clasificación aparecerá en cuanto se juegue la primera ronda.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Rondas</h2>
+    {% if cur == 0 %}
+      <p class="muted">El torneo aún no ha empezado{% if next_round %} — la ronda 1 se publicará aquí{% endif %}.</p>
+    {% else %}
+      <div class="tabs" style="margin-top:0">
+        {% for n in range(1, cur + 1) %}
+          <a href="/p/{{ t.token }}/ronda/{{ n }}" class="{{ 'active' if n == cur else '' }}">Ronda {{ n }}</a>
+        {% endfor %}
+      </div>
+      <div class="row">
+        <a class="btn small primary" href="/p/{{ t.token }}/proximas">Ver próxima ronda</a>
+        <a class="btn small" href="/p/{{ t.token }}/jugadores">Jugadores inscritos ({{ entries|length }})</a>
+      </div>
+      {% if t.rounds_info %}
+        <p class="small muted" style="margin-top:10px;white-space:pre-line">{{ t.rounds_info }}</p>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+<div class="card tight">
+  <div class="row between">
+    <span class="muted small">{{ t.name }} · ÉbanoTournament</span>
+    <a class="small" href="/p/{{ t.token }}/cuadro">Ver cuadro cruzado</a>
+  </div>
+</div>
+{% endblock %}

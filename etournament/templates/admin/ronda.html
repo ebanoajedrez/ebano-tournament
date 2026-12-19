@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Ronda {{ n }} · {{ t.name }}{% endblock %}
+{% block nav %}
+<a href="/admin/torneo/{{ t.id }}">← {{ t.name }}</a>
+<a href="/admin/torneo/{{ t.id }}/clasificacion">Clasificación</a>
+<a href="/admin/torneo/{{ t.id }}/publicar">QR / Publicar</a>
+{% endblock %}
+{% block content %}
+<div class="row between">
+  <div>
+    <h1>Ronda {{ n }}</h1>
+    <div class="row small muted">
+      <span>{{ t.name }}</span>
+      {% if complete %}<span class="badge green">Ronda cerrada</span>{% else %}<span class="badge gold">Resultados pendientes</span>{% endif %}
+    </div>
+  </div>
+  <div class="row">
+    <a class="btn small" href="/admin/torneo/{{ t.id }}/clasificacion">Ver clasificación</a>
+    <a class="btn small" href="/admin/torneo/{{ t.id }}">Panel del torneo</a>
+  </div>
+</div>
+
+{% if rounds_menu %}
+<div class="tabs">
+  {% for r in rounds_menu %}
+    <a href="/admin/torneo/{{ t.id }}/ronda/{{ r.n }}" class="{{ 'active' if r.n == n else '' }}">Ronda {{ r.n }} {% if r.complete %}✓{% endif %}</a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if not view %}
+  <div class="card">
+    {% if n == cur + 1 %}
+      <p>La ronda {{ n }} todavía no está emparejada.</p>
+      <form method="post" action="/admin/torneo/{{ t.id }}/emparejar" class="inline">
+        <button class="btn gold" type="submit">Emparejar ronda {{ n }}</button>
+      </form>
+    {% else %}
+      <p class="muted">Esta ronda no tiene emparejamientos.</p>
+    {% endif %}
+  </div>
+{% else %}
+<form method="post" action="/admin/torneo/{{ t.id }}/ronda/{{ n }}/resultados">
+  <div class="card">
+    <div class="table-wrap">
+      <table class="table-big">
+        <thead>
+          <tr><th class="center">Mesa</th><th>Blancas</th><th class="center">Resultado</th><th>Negras</th></tr>
+        </thead>
+        <tbody>
+        {% for row in view %}
+          {% if not row.bye %}
+          <tr>
+            <td class="center">{{ row.p.board }}</td>
+            <td>
+              <b>{{ row.white.name if row.white else '—' }}</b>
+              <div class="small muted">{{ row.white.club if row.white and row.white.club else '' }} {{ row.white.rating if row.white and row.white.rating else '' }}</div>
+            </td>
+            <td class="center">
+              <select name="res_{{ row.p.id }}" style="min-width:130px;text-align:center">
+                <option value="" {% if not row.p.result %}selected{% endif %}>— sin resultado —</option>
+                {% for vr in valid_results if vr %}
+                <option value="{{ vr }}" {% if row.p.result == vr %}selected{% endif %}>{{ result_labels[vr] }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td>
+              <b>{{ row.black.name if row.black else '—' }}</b>
+              <div class="small muted">{{ row.black.club if row.black and row.black.club else '' }} {{ row.black.rating if row.black and row.black.rating else '' }}</div>
+            </td>
+          </tr>
+          {% endif %}
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% set byes = view|selectattr('bye')|list %}
+    {% if byes %}
+    <div style="margin-top:12px">
+      <h3>Descansos y byes</h3>
+      <ul class="small" style="margin:.2rem 0 0;padding-left:18px">
+        {% for row in byes %}
+          <li>{{ row.white.name }} — {{ row.bye }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <div class="row" style="margin-top:14px">
+      <button class="btn primary" type="submit">Guardar resultados</button>
+      {% if complete %}
+      <span class="badge green">Todo cerrado</span>
+      {% endif %}
+      <span class="muted small">Al guardar, la clasificación y las páginas públicas se actualizan al instante.</span>
+    </div>
+  </div>
+</form>
+
+<div class="row">
+  {% if n == cur and not rows|selectattr('result')|list %}
+  <form method="post" action="/admin/torneo/{{ t.id }}/ronda/{{ n }}/deshacer" class="inline" data-confirm="¿Deshacer la ronda {{ n }}?">
+    <button class="btn small danger" type="submit">Deshacer ronda {{ n }}</button>
+  </form>
+  {% endif %}
+  {% if complete and n == cur and n < t.rounds and t.type == 'suizo' %}
+  <form method="post" action="/admin/torneo/{{ t.id }}/emparejar" class="inline">
+    <button class="btn gold" type="submit">Emparejar ronda {{ n + 1 }}</button>
+  </form>
+  {% endif %}
+  {% if complete %}
+  <a class="btn" href="/admin/torneo/{{ t.id }}/publicar">Publicar esta ronda (QR)</a>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

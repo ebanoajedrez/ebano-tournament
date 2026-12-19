@@ -1,0 +1,13 @@
+Metadata-Version: 2.4
+Name: ebano-tournament
+Version: 0.1.0
+Summary: ÉbanoTournament — arbitraje de torneos de ajedrez (suizo FIDE holandés y liga) con QR y páginas públicas
+Author: Club de Ajedrez Ébano
+License: GPL-3.0-or-later
+Requires-Python: >=3.11
+Description-Content-Type: text/markdown
+Requires-Dist: fastapi>=0.110
+Requires-Dist: uvicorn>=0.29
+Requires-Dist: jinja2>=3.1
+Requires-Dist: python-multipart>=0.0.9
+Requires-Dist: segno>=1.6

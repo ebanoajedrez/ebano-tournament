@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Jugadores · {{ t.name }}{% endblock %}
+{% block nav %}
+<a href="/admin/torneo/{{ t.id }}">← {{ t.name }}</a>
+<a href="/admin/torneo/{{ t.id }}/clasificacion">Clasificación</a>
+<a href="/admin/torneo/{{ t.id }}/publicar">QR / Publicar</a>
+{% endblock %}
+{% block content %}
+<h1>Jugadores · {{ t.name }}</h1>
+<p class="muted small">
+  {{ entries|length }} inscritos · temporada {{ season }}
+  {% if started %}· <b>torneo en curso</b>: las altas nuevas entran como tardías (dorsal al final){% endif %}
+</p>
+
+<div class="card">
+  <h2 style="margin-top:0">Inscribir jugador</h2>
+  <div class="field autocomplete">
+    <label for="fide-q">Buscar en la FIDE por apellidos y nombre</label>
+    <input type="text" id="fide-q" placeholder="Escribe apellidos y nombre… (ej.: VALLEJO PONS, Francisco)" autocomplete="off" spellcheck="false">
+    <div id="fide-res" class="ac-list" style="display:none"></div>
+  </div>
+  <p class="muted small" style="margin-top:-4px">Al elegir un candidato se rellenan nombre, ID FIDE, federación, Elo (clásico/rápido/blitz), título y año de nacimiento. Sin conexión también puedes escribirlo a mano.</p>
+
+  <form method="post" action="/admin/torneo/{{ t.id }}/jugadores" id="add-form" style="margin-top:10px">
+    <div class="field-row">
+      <div class="field"><label for="f-name">Nombre y apellidos *</label><input type="text" id="f-name" name="name" required placeholder="APELLIDOS, Nombre"></div>
+      <div class="field"><label for="f-club">Club</label><input type="text" id="f-club" name="club" placeholder="Club Ébano"></div>
+    </div>
+    <div class="field-row three">
+      <div class="field"><label for="f-rating">Elo clásico</label><input type="number" id="f-rating" name="rating" value="0" min="0" max="3500"></div>
+      <div class="field"><label for="f-rating_rapid">Elo rápido</label><input type="number" id="f-rating_rapid" name="rating_rapid" value="0" min="0" max="3500"></div>
+      <div class="field"><label for="f-rating_blitz">Elo blitz</label><input type="number" id="f-rating_blitz" name="rating_blitz" value="0" min="0" max="3500"></div>
+    </div>
+    <div class="field-row three">
+      <div class="field"><label for="f-birth_year">Año de nacimiento</label><input type="number" id="f-birth_year" name="birth_year" value="0" min="1900" max="2030"></div>
+      <div class="field"><label for="f-fide_id">ID FIDE</label><input type="text" id="f-fide_id" name="fide_id" inputmode="numeric"></div>
+      <div class="field"><label for="f-fed">Federación (3 letras)</label><input type="text" id="f-fed" name="fed" maxlength="3" placeholder="ESP"></div>
+    </div>
+    <div class="field-row three">
+      <div class="field">
+        <label for="f-title">Título</label>
+        <select id="f-title" name="title">
+          <option value="">Sin título</option>
+          {% for tt in ['GM','IM','WGM','FM','WIM','CM','WFM','WCM'] %}<option value="{{ tt }}">{{ tt }}</option>{% endfor %}
+        </select>
+      </div>
+      <label class="check" style="margin-top:22px"><input type="checkbox" id="f-female" name="female" value="1"> <span>Jugadora (femenino)</span></label>
+      <label class="check" style="margin-top:22px"><input type="checkbox" name="paid" value="1"> <span>Cuota pagada</span></label>
+    </div>
+    <input type="hidden" name="checked_in" value="1">
+    <button class="btn primary" type="submit">Añadir jugador</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="row between">
+    <h2 style="margin:0">Inscritos ({{ entries|length }})</h2>
+    {% if next_round %}<span class="muted small">Los byes se piden para la ronda {{ next_round }}</span>{% endif %}
+  </div>
+
+  {% if not entries %}
+    <p class="muted" style="margin-top:10px">Todavía no hay jugadores. Busca en la FIDE arriba o añádelos a mano.</p>
+  {% else %}
+  <div class="table-wrap" style="margin-top:8px">
+    <table class="compact">
+      <thead>
+        <tr>
+          <th class="num">Nº</th><th>Jugador</th><th class="num">Elo</th><th>Club</th><th>Estado</th>
+          {% if next_round %}<th>Bye r.{{ next_round }}</th>{% endif %}<th></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for e in entries %}
+        <tr {% if e.withdrawn_round %}style="opacity:.55"{% endif %}>
+          <td class="num">{{ e.tpn }}</td>
+          <td>
+            <b>{{ e.name }}</b>
+            {% if e.title %}<span class="badge gold">{{ e.title }}</span>{% endif %}
+            <div class="small muted">
+              {% for lb in e.labels %}{{ lb }}{% if not loop.last %} · {% endif %}{% endfor %}
+              {% if e.fide_id %} · ID {{ e.fide_id }}{% endif %}
+            </div>
+          </td>
+          <td class="num">{{ e.rating if e.rating else '—' }}</td>
+          <td>{{ e.club or '—' }}</td>
+          <td>
+            {% if e.withdrawn_round %}<span class="badge red">Retirado</span>
+            {% elif not e.checked_in %}<span class="badge">No presentado</span>{% else %}<span class="badge green">Presente</span>{% endif %}
+            {% if e.paid %}<span class="badge blue">Pagado</span>{% else %}<span class="badge">Sin pagar</span>{% endif %}
+          </td>
+          {% if next_round %}
+          <td>
+            <form method="post" action="/admin/torneo/{{ t.id }}/jugador/{{ e.id }}" class="row" style="gap:4px;flex-wrap:nowrap">
+              <input type="hidden" name="accion" value="bye">
+              <input type="hidden" name="round" value="{{ next_round }}">
+              <select name="tipo" data-autosubmit style="padding:4px 6px;font-size:.82rem;min-width:96px">
+                <option value="">—</option>
+                <option value="half" {% if e.bye_next == 'half' %}selected{% endif %}>½ punto</option>
+                <option value="zero" {% if e.bye_next == 'zero' %}selected{% endif %}>0 puntos</option>
+              </select>
+            </form>
+          </td>
+          {% endif %}
+          <td>
+            <div class="row" style="gap:4px;justify-content:flex-end">
+              <form method="post" action="/admin/torneo/{{ t.id }}/jugador/{{ e.id }}" class="inline">
+                <input type="hidden" name="accion" value="checkin">
+                <button class="btn small" type="submit" title="Cambiar presentado/no presentado">{{ 'Quitar' if e.checked_in else 'Presente' }}</button>
+              </form>
+              <form method="post" action="/admin/torneo/{{ t.id }}/jugador/{{ e.id }}" class="inline">
+                <input type="hidden" name="accion" value="{{ 'reincorporar' if e.withdrawn_round else 'retirar' }}">
+                <button class="btn small" type="submit">{{ 'Reincorporar' if e.withdrawn_round else 'Retirar' }}</button>
+              </form>
+              <form method="post" action="/admin/torneo/{{ t.id }}/jugador/{{ e.id }}" class="inline">
+                <input type="hidden" name="accion" value="pagado">
+                <button class="btn small" type="submit">{{ 'No pagado' if e.paid else 'Pagado' }}</button>
+              </form>
+              {% if not started %}
+              <form method="post" action="/admin/torneo/{{ t.id }}/jugador/{{ e.id }}" class="inline" data-confirm="¿Borrar a {{ e.name }}?">
+                <input type="hidden" name="accion" value="borrar">
+                <button class="btn small danger" type="submit">Borrar</button>
+              </form>
+              {% endif %}
+            </div>
+            <details style="margin-top:4px">
+              <summary class="small">Editar ficha</summary>
+              <form method="post" action="/admin/torneo/{{ t.id }}/jugador/{{ e.id }}" class="det-body">
+                <input type="hidden" name="accion" value="editar">
+                <div class="field-row">
+                  <div class="field"><label>Nombre</label><input type="text" name="name" value="{{ e.name }}" required></div>
+                  <div class="field"><label>Club</label><input type="text" name="club" value="{{ e.club }}"></div>
+                </div>
+                <div class="field-row three">
+                  <div class="field"><label>Elo</label><input type="number" name="rating" value="{{ e.rating }}"></div>
+                  <div class="field"><label>Año nac.</label><input type="number" name="birth_year" value="{{ e.birth_year }}"></div>
+                  <div class="field"><label>ID FIDE</label><input type="text" name="fide_id" value="{{ e.fide_id }}"></div>
+                </div>
+                <div class="field-row three">
+                  <div class="field"><label>Federación</label><input type="text" name="fed" maxlength="3" value="{{ e.fed }}"></div>
+                  <div class="field"><label>Título</label><input type="text" name="title" maxlength="3" value="{{ e.title }}"></div>
+                  <div class="field"><label>Elo rápido / blitz</label>
+                    <div class="row" style="flex-wrap:nowrap">
+                      <input type="number" name="rating_rapid" value="{{ e.rating_rapid }}">
+                      <input type="number" name="rating_blitz" value="{{ e.rating_blitz }}">
+                    </div>
+                  </div>
+                </div>
+                <div class="field-row">
+                  <label class="check"><input type="checkbox" name="female" value="1" {% if e.female %}checked{% endif %}> <span>Jugadora (femenino)</span></label>
+                  <div class="field"><label>Notas</label><input type="text" name="notes" value="{{ e.notes }}"></div>
+                </div>
+                <button class="btn small primary" type="submit">Guardar ficha</button>
+              </form>
+            </details>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+
+<div class="row">
+  <a class="btn" href="/admin/torneo/{{ t.id }}">← Volver al torneo</a>
+  {% if entries|length >= 2 %}
+  <form method="post" action="/admin/torneo/{{ t.id }}/emparejar" class="inline">
+    <button class="btn gold" type="submit">Emparejar siguiente ronda</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

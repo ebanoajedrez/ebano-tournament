@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Publicar · {{ t.name }}{% endblock %}
+{% block nav %}
+<a href="/admin/torneo/{{ t.id }}">← {{ t.name }}</a>
+<a href="/admin/torneo/{{ t.id }}/jugadores">Jugadores</a>
+<a href="/admin/torneo/{{ t.id }}/clasificacion">Clasificación</a>
+{% endblock %}
+{% block content %}
+<h1>Publicar · {{ t.name }}</h1>
+<p class="muted small">Los jugadores entran con el enlace o escaneando el QR. La página local funciona sin Internet (los móviles tienen que estar en la misma Wi-Fi o hotspot del portátil). El enlace público sirve para cualquiera, en cualquier sitio.</p>
+
+<div class="grid two">
+  <div class="card qr-card">
+    <h2 style="margin-top:0">QR local (Wi-Fi del local)</h2>
+    <img src="{{ qr_home_local }}" alt="QR local">
+    <div class="link-box">{{ urls.local }}</div>
+    <div class="row" style="justify-content:center;margin-top:8px">
+      <button type="button" class="btn small" data-copy="{{ urls.local }}">Copiar enlace</button>
+      <a class="btn small" href="{{ urls.local }}" target="_blank">Abrir ↗</a>
+    </div>
+    <p class="muted small" style="margin-top:8px">Imprime este QR o ponlo en la pantalla. Funciona aunque falle Internet, siempre que el portátil y el móvil compartan red.</p>
+  </div>
+
+  <div class="card qr-card">
+    <h2 style="margin-top:0">QR público (Internet)</h2>
+    {% if urls.public %}
+      <img src="{{ qr_home_public }}" alt="QR público">
+      <div class="link-box">{{ urls.public }}</div>
+      <div class="row" style="justify-content:center;margin-top:8px">
+        <button type="button" class="btn small" data-copy="{{ urls.public }}">Copiar enlace</button>
+        <a class="btn small" href="{{ urls.public }}" target="_blank">Abrir ↗</a>
+      </div>
+      <form method="post" action="/admin/torneo/{{ t.id }}/tunel/parar" style="margin-top:10px">
+        <button class="btn small danger" type="submit">Cerrar enlace público</button>
+      </form>
+      <p class="muted small">Enlace temporal (se cierra al apagar la aplicación).</p>
+    {% else %}
+      <p>Publica el torneo en Internet con un enlace temporal <b>https</b> (túnel de Cloudflare). La primera vez descarga el asistente; no hace falta cuenta.</p>
+      <form method="post" action="/admin/torneo/{{ t.id }}/tunel">
+        <button class="btn gold" type="submit">Abrir enlace público</button>
+      </form>
+      <p class="muted small" style="margin-top:8px">Necesita conexión a Internet en el portátil del árbitro. El enlace se cierra cuando cierras la aplicación.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">Páginas y sus QR</h2>
+  <div class="qr-grid">
+    {% for pg in pages %}
+      <div class="qr-card">
+        <img src="{{ pg.qr_local }}" alt="QR {{ pg.label }}">
+        <div style="font-weight:600">{{ pg.label }}</div>
+        <div class="small muted">{{ pg.desc }}</div>
+        <div class="small mono" style="margin-top:4px;word-break:break-all">{{ pg.pretty_local }}{{ pg.path }}</div>
+        {% if pg.url_public %}
+        <div class="row" style="justify-content:center;margin-top:6px">
+          <button type="button" class="btn small" data-copy="{{ pg.url_public }}">Copiar enlace público</button>
+        </div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+  <p class="muted small" style="margin-top:12px">Consejo: imprime solo la portada (un QR para todo) o los QRs de <b>Clasificación</b> y <b>Próxima ronda</b> para colgar en la mesa del árbitro.</p>
+</div>
+
+<div class="card tight">
+  <div class="row between">
+    <span class="muted small">¿Necesitas el informe para FIDE/FEDA? Descarga el TRF del torneo.</span>
+    <a class="btn small" href="/admin/torneo/{{ t.id }}/trf">Descargar TRF</a>
+  </div>
+</div>
+{% endblock %}
