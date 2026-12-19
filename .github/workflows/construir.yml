@@ -63,11 +63,38 @@ jobs:
         shell: pwsh
         run: Compress-Archive -Path dist/EbanoTournament -DestinationPath ${{ matrix.artifact }}.zip
 
-      - name: Guardar artefacto
+      - name: Instalador de Windows (Inno Setup)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$v" "instalador\EbanoTournament.iss"
+
+      - name: Instalador de Linux (acceso en el menú)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          cp scripts/instalar-linux.sh EbanoTournament-linux-instalar.sh
+          chmod +x EbanoTournament-linux-instalar.sh
+
+      - name: Guardar artefacto (Linux)
+        if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: ${{ matrix.artifact }}.*
+          path: |
+            ${{ matrix.artifact }}.tar.gz
+            EbanoTournament-linux-instalar.sh
+
+      - name: Guardar artefacto (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            ${{ matrix.artifact }}.zip
+            instalador/Output/*.exe
 
   publicar:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -83,4 +110,6 @@ jobs:
           files: |
             dist/**/EbanoTournament-*.tar.gz
             dist/**/EbanoTournament-*.zip
+            dist/**/EbanoTournament-Setup-*.exe
+            dist/**/EbanoTournament-linux-instalar.sh
           generate_release_notes: true

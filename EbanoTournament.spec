@@ -2,7 +2,8 @@
 """Especificación de PyInstaller para ÉbanoTournament (Windows y Linux)."""
 import sys
 
-engine = "bin/bbpPairings.exe" if sys.platform.startswith("win") else "bin/bbpPairings"
+es_windows = sys.platform.startswith("win")
+engine = "bin/bbpPairings.exe" if es_windows else "bin/bbpPairings"
 
 a = Analysis(
     ["run_app.py"],
@@ -35,12 +36,13 @@ exe = EXE(
     bootloader_ignore_signals=False,
     strip=False,
     upx=False,
-    console=True,
+    console=not es_windows,          # en Windows, sin ventana negra (los errores van a error.log)
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon="etournament/static/icono.ico" if es_windows else None,
 )
 coll = COLLECT(
     exe,

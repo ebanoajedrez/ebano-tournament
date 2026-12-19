@@ -18,10 +18,17 @@ py -m venv .venv
 
 Se abre `http://127.0.0.1:8080/admin`. Opciones: `--port 9000`, `--no-browser`, `--host 127.0.0.1` (solo este equipo) o `0.0.0.0` (por defecto: también para los móviles de la Wi-Fi).
 
+## Aspecto: modo oscuro y colores
+En la cabecera de cualquier página (admin y públicas) hay dos controles:
+- **Color**: Verde, Azul, Vino o Grafito (cambia acentos, botones y cabecera del torneo).
+- **Modo**: botón ☀️/🌙 para alternar claro y oscuro.
+La elección se guarda en el navegador (localStorage) y se aplica a todas las páginas de ese dispositivo.
+
 ## Ejecutable empaquetado (recomendado para árbitros)
-- **Windows**: descarga el ZIP de la release (`EbanoTournament-windows-x86_64.zip`), descomprímelo y ejecuta `EbanoTournament.exe`. No requiere administrador ni Python.
-- **Linux**: descarga `EbanoTournament-linux-x86_64.tar.gz`, descomprime y ejecuta `./EbanoTournament`.
-- Los paquetes los genera GitHub Actions (`.github/workflows/construir.yml`) al empujar un tag `v*`, o en local con `./construir.sh`.
+- **Windows**: descarga `EbanoTournament-Setup-0.1.0.exe` (instalador, no pide administrador, crea acceso en el menú Inicio y, opcionalmente, en el escritorio) o el ZIP portable `EbanoTournament-windows-x86_64.zip` (descomprimir y ejecutar `EbanoTournament.exe`). No requiere Python. El ejecutable de Windows va sin ventana negra; los errores se escriben en `%LOCALAPPDATA%\EbanoTournament\error.log`.
+- **Linux**: descarga `EbanoTournament-linux-x86_64.tar.gz`, descomprime y ejecuta `./EbanoTournament`. Para dejarlo en el menú de aplicaciones: `tar xzf EbanoTournament-linux-x86_64.tar.gz && cd EbanoTournament && cp ../EbanoTournament-linux-instalar.sh . && ./EbanoTournament-linux-instalar.sh` (o, desde el repositorio, `./construir.sh && bash scripts/instalar-linux.sh`).
+- **Icono**: `etournament/static/icono.png` / `icono.ico` (se regenera con `scripts/crear-icono.py`).
+- **Construcción**: en local `./construir.sh` (Linux) o `py -m PyInstaller EbanoTournament.spec` (Windows); en la nube, GitHub Actions (`.github/workflows/construir.yml`) al empujar un tag `v*` construye Linux (tar.gz + script de menú) y Windows (ZIP + instalador Inno Setup) y los adjunta a la release.
 
 ## Dónde se guardan los datos
 - Linux: `~/.local/share/EbanoTournament/ebano.db` (y `bin/cloudflared` si usas el túnel público).

@@ -4,12 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ app_name or 'ÉbanoTournament' }}{% endblock %}</title>
+  <script>
+    /* aplica el aspecto guardado antes de pintar (sin parpadeo) */
+    (function () {
+      try {
+        var m = localStorage.getItem('et_modo') || 'claro';
+        var c = localStorage.getItem('et_color') || 'verde';
+        document.documentElement.setAttribute('data-modo', m);
+        document.documentElement.setAttribute('data-color', c);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="icon" type="image/png" href="/static/icono.png">
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body class="{% block bodyclass %}{% endblock %}">
 <header class="top">
   <a class="brand" href="/admin">♞ <span>{{ app_name or 'ÉbanoTournament' }}</span></a>
   <nav class="topnav">{% block nav %}{% endblock %}</nav>
+  <div class="theme-tools">
+    <select id="color-sel" aria-label="Color de la aplicación" title="Color de la aplicación">
+      <option value="verde">Verde</option>
+      <option value="azul">Azul</option>
+      <option value="vino">Vino</option>
+      <option value="grafito">Grafito</option>
+    </select>
+    <button type="button" id="modo-btn" title="Modo claro / oscuro" aria-label="Cambiar modo claro u oscuro">☀️</button>
+  </div>
 </header>
 <main class="wrap">
   {% if flash and (flash.err or flash.ok) %}

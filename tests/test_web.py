@@ -204,6 +204,16 @@ def test_editar_ritmo_y_desempates(client):
     assert e["DOS, Jugador"]["tpn"] == 1  # ahora manda el Elo rápido
 
 
+def test_aspecto_modo_y_color_en_paginas(client):
+    # el selector de modo/color está en la cabecera de admin y de las páginas públicas
+    r = client.get("/admin/nuevo")
+    assert 'id="modo-btn"' in r.text and 'id="color-sel"' in r.text
+    assert "data-modo" in r.text and "et_color" in r.text
+    assert "/static/icono.png" in r.text
+    css = client.get("/static/app.css").text
+    assert 'data-modo="oscuro"' in css and 'data-color="vino"' in css and 'data-color="azul"' in css
+
+
 def test_parse_fide_html():
     from etournament import fide
     html = '''<table><tbody>

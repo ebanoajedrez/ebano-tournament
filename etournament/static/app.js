@@ -2,6 +2,37 @@
 (function () {
   'use strict';
 
+  // ---------- Aspecto: modo claro/oscuro y color ----------
+  (function () {
+    var root = document.documentElement;
+    var sel = document.getElementById('color-sel');
+    var btn = document.getElementById('modo-btn');
+    function pinta() {
+      var m = root.getAttribute('data-modo') || 'claro';
+      var c = root.getAttribute('data-color') || 'verde';
+      if (sel) sel.value = c;
+      if (btn) {
+        btn.textContent = m === 'oscuro' ? '🌙' : '☀️';
+        btn.title = m === 'oscuro' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
+      }
+    }
+    if (sel) {
+      sel.addEventListener('change', function () {
+        root.setAttribute('data-color', sel.value);
+        try { localStorage.setItem('et_color', sel.value); } catch (e) {}
+      });
+    }
+    if (btn) {
+      btn.addEventListener('click', function () {
+        var m = (root.getAttribute('data-modo') || 'claro') === 'oscuro' ? 'claro' : 'oscuro';
+        root.setAttribute('data-modo', m);
+        try { localStorage.setItem('et_modo', m); } catch (e) {}
+        pinta();
+      });
+    }
+    pinta();
+  })();
+
   // ---------- Autocompletado FIDE (apellidos y nombre) ----------
   const input = document.getElementById('fide-q');
   const list = document.getElementById('fide-res');
