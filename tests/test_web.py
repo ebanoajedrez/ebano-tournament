@@ -888,9 +888,9 @@ def test_incomparecencia_menos_y_aviso_no_comparecidos(client):
     token = db.get_tournament(tid)["token"]
     ausente = db.get_entry(rows[1]["black_id"])
     r = client.get(f"/admin/torneo/{tid}/ronda/1")
-    assert "1−" in r.text and "(incomp.)" not in r.text
+    assert "+ −" in r.text and "(incomp.)" not in r.text
     pub = client.get(f"/p/{token}/ronda/1").text
-    assert "1−" in pub and "incomp" not in pub
+    assert "+ −" in pub and "incomp" not in pub
     # aviso en el panel antes de emparejar la ronda 2
     panel = client.get(f"/admin/torneo/{tid}").text
     assert "No comparecieron en la ronda 1" in panel and ausente["name"] in panel

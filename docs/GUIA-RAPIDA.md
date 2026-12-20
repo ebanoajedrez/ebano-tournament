@@ -124,8 +124,8 @@ Sin Elo se muestra «—» (sin puntos), nunca «0». Un Elo real de cuatro cifr
   verse, recarga con Ctrl+F5: GitHub Pages cachea el HTML unos minutos).
 
 ## 2 terdecies. Incomparecencias, publicación al instante y categoría Absoluto
-- Una **incomparecencia** se muestra como **1−** o **−1** (el que no comparece es el «menos»; ya no se pone
-  «(incomp.)»): en la ronda, en el historial del jugador, en el cuadro y en el PDF. Al guardar los resultados,
+- Una **incomparecencia** se muestra como **+ −** o **− +** (el «+» se lleva el punto, el «−» es el que no
+  comparece; ya no se pone «(incomp.)»): en la ronda, en el historial del jugador, en el cuadro y en el PDF. Al guardar los resultados,
   si alguien perdió por incomparecencia, el panel del torneo muestra **«No comparecieron en la ronda N»** con un
   botón **Retirar del torneo** (o dejarlo y sigue emparejándose) antes de emparejar la siguiente ronda.
 - **Publicación automática activada por defecto** en cuanto hay repositorio y token de GitHub: al guardar

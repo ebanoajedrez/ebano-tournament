@@ -15,8 +15,8 @@ RESULT_TXT = {
     "1-0": "1-0",
     "0-1": "0-1",
     "1/2-1/2": "½-½",
-    "1-0F": "1-",    # incomparecencia: - es el que no comparece
-    "0-1F": "-1",
+    "1-0F": "+ -",   # incomparecencia: + se lleva el punto, - el que no comparece
+    "0-1F": "- +",
     "0-0": "- -",
 }
 BYE_TXT = {

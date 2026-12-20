@@ -57,7 +57,7 @@ SERVER_PORT = 8080
 VALID_RESULTS = ["", "1-0", "0-1", "1/2-1/2", "1-0F", "0-1F"]
 RESULT_LABELS = {
     "1-0": "1-0", "0-1": "0-1", "1/2-1/2": "½-½",
-    "1-0F": "1−", "0-1F": "−1", "0-0": "− −",   # incomparecencia: − es el que no comparece
+    "1-0F": "+ −", "0-1F": "− +", "0-0": "− −",   # incomparecencia: + se lleva el punto, − el que no comparece
 }
 BYE_LABELS = {"PAB": "Descanso (1 punto)", "LBYE": "Descansa", "HALF": "Bye ½ punto",
               "ZERO": "Bye 0 puntos", "FULL": "Bye 1 punto (concedido)"}
@@ -1250,7 +1250,7 @@ def pub_jugador(request: Request, token: str, eid: int):
                 "0" if rec["pts"].get(r, 0) <= float(t.get("points_loss", 0)) + 1e-9 else "½")
             color = "Blancas" if rec["color"].get(r) == "w" else "Negras"
         elif kind.startswith("forfeit"):
-            res_txt = "1" if kind == "forfeit_win" else "−"
+            res_txt = "+" if kind == "forfeit_win" else "−"
             color = "Blancas" if rec["color"].get(r) == "w" else "Negras"
         elif kind == "pab":
             res_txt, color = "PAB", "—"
@@ -1320,7 +1320,7 @@ def pub_cuadro(request: Request, token: str):
             elif kind.startswith("forfeit"):
                 opp_id = rec["opp"].get(r)
                 col = "B" if rec["color"].get(r) == "b" else "N"
-                res = "1" if kind == "forfeit_win" else "−"
+                res = "+" if kind == "forfeit_win" else "−"
                 cells.append({"txt": f"{col} {res}", "cls": "win" if kind == "forfeit_win" else "loss", "opp": opp_id})
             elif kind == "pab":
                 cells.append({"txt": "PAB", "cls": "draw", "opp": None})
