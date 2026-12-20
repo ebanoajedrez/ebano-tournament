@@ -22,8 +22,27 @@ templates.env.globals["elo_label"] = ratings.elo_label
 templates.env.globals["version_app"] = __version__
 templates.env.globals["puerto"] = lambda: SERVER_PORT
 templates.env.globals["enlace_publico"] = lambda: bool(publish.tunnel_status(SERVER_PORT))
+
+
+class _StaticSinCache(StaticFiles):
+    """Estáticos con cabecera para que la ventana (WebKit/WebView2) no use una versión vieja."""
+
+    async def get_response(self, path, scope):
+        resp = await super().get_response(path, scope)
+        resp.headers["Cache-Control"] = "no-cache, must-revalidate"
+        return resp
+
+
 app = FastAPI(title=APP_NAME, docs_url=None, redoc_url=None)
-app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+app.mount("/static", _StaticSinCache(directory=str(BASE_DIR / "static")), name="static")
+
+
+@app.middleware("http")
+async def _html_sin_cache(request: Request, call_next):
+    resp = await call_next(request)
+    if resp.headers.get("content-type", "").startswith("text/html"):
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 SERVER_PORT = 8080
 

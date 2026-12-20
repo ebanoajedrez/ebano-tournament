@@ -61,6 +61,30 @@ def _candidatos_navegador() -> list[str]:
     return [str(x) for x in out if x and Path(x).exists()]
 
 
+def _poner_icono_ventana() -> None:
+    """Pone el icono de la app en la barra de título de la ventana (GTK en Linux)."""
+    try:
+        import gi
+
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import GdkPixbuf, Gtk
+
+        icono = Path(__file__).resolve().parent / "static" / "icono-256.png"
+        if not icono.exists():
+            icono = Path(__file__).resolve().parent / "static" / "icono.png"
+        if not icono.exists():
+            return
+        pix = GdkPixbuf.Pixbuf.new_from_file(str(icono))
+        Gtk.Window.set_default_icon(pix)
+        for w in Gtk.Window.list_toplevels():
+            try:
+                w.set_icon(pix)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
 def _abrir_ventana_propia(url: str) -> bool:
     """Abre una ventana propia y bloquea hasta que se cierra. Devuelve False si no puede."""
     try:
@@ -70,7 +94,7 @@ def _abrir_ventana_propia(url: str) -> bool:
     if webview is not None:
         try:
             webview.create_window(APP_NAME, url, width=1220, height=860, min_size=(960, 640))
-            webview.start()
+            webview.start(_poner_icono_ventana)
             return True
         except Exception:
             pass

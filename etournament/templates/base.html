@@ -15,15 +15,15 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="icon" type="image/png" href="/static/icono.png">
-  <link rel="stylesheet" href="/static/app.css">
+  <link rel="icon" type="image/png" href="/static/icono.png?v={{ version_app }}">
+  <link rel="stylesheet" href="/static/app.css?v={{ version_app }}">
 </head>
 <body class="{% block bodyclass %}{% endblock %}">
 {% set es_publico = request.url.path.startswith('/p/') %}
 {% set hay_t = (t is defined and t) %}
 {% if es_publico %}
 <header class="top">
-  <a class="brand" href="/p/{{ t.token }}">♞ <span>{{ app_name or 'ÉbanoTournament' }}</span></a>
+  <a class="brand" href="/p/{{ t.token }}"><img class="brand-logo" src="/static/icono.png?v={{ version_app }}" alt=""><span>{{ app_name or 'ÉbanoTournament' }}</span></a>
   <nav class="topnav">{% block nav %}{% endblock %}</nav>
   <div class="theme-tools">
     <select id="color-sel" aria-label="Color de la aplicación" title="Color de la aplicación">
@@ -38,7 +38,7 @@
 {% else %}
 <div class="chrome">
   <div class="menubar">
-    <a class="brand" href="/admin">♞ <span>{{ app_name or 'ÉbanoTournament' }}</span></a>
+    <a class="brand" href="/admin"><img class="brand-logo" src="/static/icono.png?v={{ version_app }}" alt=""><span>{{ app_name or 'ÉbanoTournament' }}</span></a>
     <div class="menus">
       <div class="menu">
         <button type="button" class="menu-btn">Archivo</button>
@@ -149,7 +149,7 @@
   </span>
 </footer>
 {% endif %}
-<script src="/static/app.js"></script>
+<script src="/static/app.js?v={{ version_app }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
