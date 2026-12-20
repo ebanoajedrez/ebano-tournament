@@ -41,7 +41,7 @@
         {% for row in rows %}
           <tr {% if row.wd %}style="opacity:.72"{% endif %}>
             <td>
-              <b>{{ row.entry.name }}</b>
+              <b>{{ row.entry.name }}</b>{% if row.entry.title %} <span class="badge gold">{{ row.entry.title }}</span>{% endif %}
               <div class="small muted">Nº {{ row.entry.tpn }}{% if row.wd %} · <span class="badge red">Retirado desde r.{{ row.wd }}</span>{% endif %}</div>
             </td>
             {% for celda in row.celdas %}

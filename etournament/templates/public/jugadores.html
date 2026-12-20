@@ -28,8 +28,7 @@
         <tr {% if e.withdrawn_round %}style="opacity:.55"{% endif %}>
           <td class="num">{{ e.tpn }}</td>
           <td>
-            <a href="/p/{{ t.token }}/jugador/{{ e.id }}"><b>{{ e.name }}</b></a>
-            {% if e.title %}<span class="badge gold">{{ e.title }}</span>{% endif %}
+            <a href="/p/{{ t.token }}/jugador/{{ e.id }}"><b>{{ e.name }}</b></a>{% if e.title %} <span class="badge gold">{{ e.title }}</span>{% endif %}
           </td>
           <td class="num">{{ e.rating if e.rating else '—' }}</td>
           <td>{{ e.club or '—' }}</td>

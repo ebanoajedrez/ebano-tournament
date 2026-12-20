@@ -39,6 +39,20 @@ En el torneo → **Byes y retiradas** hay una tabla con todos los jugadores y to
 - En **Liga**, si un jugador se retira, sus partidas pendientes quedan como incomparecencia (0-1F / 1-0F) y el rival suma la victoria.
 - En la lista de jugadores se ven las etiquetas «Retirado desde r.N» y «Byes: r2 ½, r4 0».
 
+## 2 ter. Enlace permanente, importar jugadores y copia de seguridad
+- **Enlace permanente (GitHub Pages)** en QR / Publicar: una copia estática del torneo con dirección fija
+  `https://usuario.github.io/repositorio/<token>/`. Se configura una vez (repositorio público + token de GitHub
+  con permiso repo) y desde el primer día se puede compartir; los inscritos aparecen según se apuntan.
+  Con «publicar automáticamente» se actualiza al guardar jugadores, emparejar, guardar resultados y cerrar rondas.
+  Funciona con el portátil apagado (muestra la última copia). El enlace temporal de Cloudflare sigue disponible.
+- **Importar / exportar jugadores (CSV)** en la página de Jugadores: exporta con `;` (Excel) y vuelve a importar
+  en otro torneo; también se puede pegar desde Excel. Columnas: nombre; fide_id; titulo; fed; elo; elo_rapido;
+  elo_blitz; anio_nacimiento; femenino; club; pagado; presente; byes; retirado_desde.
+- **Copia de seguridad** en Torneos: descarga `ebano-backup-AAAAMMDD-HHMM.json` con torneos, jugadores y
+  emparejamientos; «Restaurar copia» sustituye todo lo que haya por el contenido del archivo.
+- Las **titulaciones** (GM, IM, WFM…) salen como tarjetita dorada junto al nombre en todas las tablas
+  (admin y páginas públicas).
+
 ## 3. Emparejar y pasar resultados
 - *Emparejar ronda N* (botón dorado). El suizo usa bbpPairings (holandés FIDE 2026); la liga genera su calendario Berger con colores equilibrados.
 - En la ronda: introducir resultados (1-0, 0-1, ½-½, 1-0/0-1 por incomparecencia) y **Guardar resultados**.

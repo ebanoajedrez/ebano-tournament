@@ -165,6 +165,24 @@
   {% endif %}
 </div>
 
+<div class="card">
+  <h2 style="margin-top:0">Importar / exportar jugadores</h2>
+  <p class="small muted">El CSV usa <code>;</code> como separador (se abre directamente en Excel) con columnas:
+    <code>nombre; fide_id; titulo; fed; elo; elo_rapido; elo_blitz; anio_nacimiento; femenino; club; pagado; presente; byes; retirado_desde</code>.
+    Para importar vale el mismo CSV de otro torneo o pegar directamente desde Excel (con o sin cabecera; sin cabecera se toma <code>nombre; elo; club</code>).
+    Los repetidos (mismo ID FIDE o mismo nombre) se omiten. En <code>byes</code> puedes poner <code>2=half,4=zero</code>.</p>
+  <div class="row">
+    <a class="btn" href="/admin/torneo/{{ t.id }}/jugadores.csv">⬇ Exportar jugadores (CSV)</a>
+  </div>
+  <form method="post" action="/admin/torneo/{{ t.id }}/jugadores/importar" enctype="multipart/form-data" style="margin-top:10px">
+    <div class="field-row two">
+      <div class="field"><label>Archivo CSV / TSV</label><input type="file" name="archivo" accept=".csv,.tsv,.txt"></div>
+      <div class="field"><label>…o pega aquí las filas</label><textarea name="pegado" rows="2" placeholder="Pega las celdas copiadas de Excel"></textarea></div>
+    </div>
+    <button class="btn primary" type="submit">Importar jugadores</button>
+  </form>
+</div>
+
 <div class="row">
   <a class="btn" href="/admin/torneo/{{ t.id }}">← Volver al torneo</a>
   {% if entries|length >= 2 %}

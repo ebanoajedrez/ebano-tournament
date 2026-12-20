@@ -34,7 +34,7 @@
       {% for row in matrix %}
         <tr>
           <td class="num">{{ row.entry.tpn }}</td>
-          <td><a href="/p/{{ t.token }}/jugador/{{ row.entry.id }}"><b>{{ row.entry.name }}</b></a></td>
+          <td><a href="/p/{{ t.token }}/jugador/{{ row.entry.id }}"><b>{{ row.entry.name }}</b></a>{% if row.entry.title %} <span class="badge gold">{{ row.entry.title }}</span>{% endif %}</td>
           {% for c in row.cells %}
             <td class="center mono {{ c.cls }}" {% if c.opp %}title="Rival: {{ emap.get(c.opp).name if emap.get(c.opp) else '' }}"{% endif %}>{{ c.txt }}</td>
           {% endfor %}

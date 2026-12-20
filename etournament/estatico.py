@@ -1,0 +1,189 @@
+"""Enlace permanente: copia estática del torneo publicada en GitHub Pages.
+
+El árbitro configura una vez un repositorio de GitHub (público) y un token; la app
+genera una copia estática de las páginas públicas del torneo y la sube con la API
+de GitHub. La dirección resultante es permanente:
+
+    https://<usuario>.github.io/<repositorio>/<token-del-torneo>/index.html
+
+Se puede publicar desde el primer día (inscripción) y se actualiza cada vez que
+cambian jugadores, emparejamientos o resultados (botón o publicación automática).
+"""
+from __future__ import annotations
+
+import base64
+import json
+import re
+import threading
+import urllib.error
+import urllib.request
+from datetime import datetime
+
+from . import db
+
+
+def config() -> dict:
+    return {
+        "repo": db.get_setting("gh_repo"),
+        "token": db.get_setting("gh_token"),
+        "auto": db.get_setting("gh_auto") == "1",
+    }
+
+
+def url_permanente(repo: str, token: str) -> str:
+    if not repo or "/" not in repo or not token:
+        return ""
+    owner, name = repo.split("/", 1)
+    return f"https://{owner.strip().lower()}.github.io/{name.strip()}/{token}/"
+
+
+def _reescribir(html: str, token: str, cuando: str) -> str:
+    """Convierte los enlaces /p/<token>/... en ficheros relativos para la copia estática."""
+    tk = re.escape(token)
+    html = re.sub(rf'href="/p/{tk}/ronda/(\d+)"', r'href="ronda-\1.html"', html)
+    html = re.sub(rf'href="/p/{tk}/jugador/(\d+)"', r'href="jugador-\1.html"', html)
+    for suf, fn in (("/clasificacion", "clasificacion.html"), ("/proximas", "proximas.html"),
+                    ("/jugadores", "jugadores.html"), ("/cuadro", "cuadro.html")):
+        html = html.replace(f'href="/p/{token}{suf}', f'href="{fn}')
+    html = html.replace(f'href="/p/{token}"', 'href="index.html"')
+    html = re.sub(r"/static/app\.css\?v=[^\"]*", "estilo.css", html)
+    html = re.sub(r"/static/icono\.png\?v=[^\"]*", "icono.png", html)
+    html = re.sub(r'<script src="/static/app\.js\?v=[^"]*"></script>', "", html)
+    html = html.replace("</head>", '<meta http-equiv="refresh" content="60"></head>', 1)
+    aviso = (
+        f'<div class="flash ok" style="margin:8px 22px 0">Copia pública · actualizada el {cuando}. '
+        "Se refresca sola cada minuto; los filtros por categoría solo funcionan en la versión en vivo.</div>"
+    )
+    html = re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + aviso, html, count=1)
+    return html
+
+
+def exportar_estatico(t: dict, entries: list[dict], base_url: str) -> dict[str, bytes]:
+    """Descarga las páginas públicas del torneo desde el servidor local y las deja listas
+    como ficheros estáticos (index.html, clasificacion.html, ronda-N.html, jugador-ID.html…)."""
+    import httpx
+
+    token = t["token"]
+    cur = int(t.get("current_round") or 0)
+    pages: dict[str, str] = {
+        "index.html": "",
+        "clasificacion.html": "/clasificacion",
+        "proximas.html": "/proximas",
+        "jugadores.html": "/jugadores",
+        "cuadro.html": "/cuadro",
+    }
+    for n in range(1, cur + 1):
+        pages[f"ronda-{n}.html"] = f"/ronda/{n}"
+    for e in entries:
+        pages[f"jugador-{e['id']}.html"] = f"/jugador/{e['id']}"
+    cuando = datetime.now().strftime("%d/%m/%Y %H:%M")
+    files: dict[str, bytes] = {}
+    with httpx.Client(base_url=base_url, timeout=40, follow_redirects=True) as c:
+        css = c.get("/static/app.css").content
+        icono = c.get("/static/icono.png").content
+        for name, path in pages.items():
+            r = c.get(f"/p/{token}{path}")
+            if r.status_code != 200:
+                continue
+            files[name] = _reescribir(r.text, token, cuando).encode("utf-8")
+    files["estilo.css"] = css
+    files["icono.png"] = icono
+    files["version.json"] = json.dumps(
+        {"token": token, "torneo": t["name"], "actualizado": cuando}, ensure_ascii=False
+    ).encode("utf-8")
+    return files
+
+
+def _api(method: str, path: str, headers: dict, data: dict | None = None):
+    req = urllib.request.Request(
+        "https://api.github.com" + path, method=method, headers=headers,
+        data=json.dumps(data).encode("utf-8") if data is not None else None,
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            body = r.read().decode("utf-8") or "{}"
+            return json.loads(body)
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read().decode("utf-8")).get("message", "")
+        except Exception:
+            msg = ""
+        raise RuntimeError(f"GitHub ({e.code}): {msg or e.reason}") from None
+    except urllib.error.URLError as e:
+        raise RuntimeError(f"Sin conexión con GitHub: {e.reason}") from None
+
+
+def publicar_github(files: dict[str, bytes], repo: str, gh_token: str, token: str, branch: str | None = None) -> str:
+    """Sube los ficheros a docs/<token>/ del repositorio y activa GitHub Pages si hace falta."""
+    headers = {
+        "Authorization": f"Bearer {gh_token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "EbanoTournament",
+    }
+    info = _api("GET", f"/repos/{repo}", headers)
+    branch = branch or info.get("default_branch") or "main"
+    for name, content in files.items():
+        path = f"docs/{token}/{name}"
+        body = {
+            "message": f"EbanoTournament: {token}/{name}",
+            "content": base64.b64encode(content).decode("ascii"),
+            "branch": branch,
+        }
+        try:
+            cur = _api("GET", f"/repos/{repo}/contents/{path}?ref={branch}", headers)
+            if cur.get("sha"):
+                body["sha"] = cur["sha"]
+        except RuntimeError as e:
+            if "404" not in str(e):
+                raise
+        _api("PUT", f"/repos/{repo}/contents/{path}", headers, body)
+    # activar Pages (rama principal, carpeta /docs) si no lo está
+    try:
+        _api("GET", f"/repos/{repo}/pages", headers)
+    except RuntimeError as e:
+        if "404" in str(e):
+            try:
+                _api("POST", f"/repos/{repo}/pages", headers,
+                     {"source": {"branch": branch, "path": "/docs"}})
+            except RuntimeError as e2:
+                if "409" not in str(e2):  # 409 = ya existe
+                    raise
+        else:
+            raise
+    return url_permanente(repo, token)
+
+
+def publicar_torneo(tid: int, base_url: str) -> tuple[bool, str]:
+    """Exporta y publica el torneo con la configuración guardada. (ok, url o error)."""
+    t = db.get_tournament(tid)
+    if not t:
+        return False, "Torneo no encontrado."
+    cfg = config()
+    if not cfg["repo"] or "/" not in cfg["repo"]:
+        return False, "Configura primero el repositorio de GitHub (por ejemplo ebanoajedrez/torneos)."
+    if not cfg["token"]:
+        return False, "Falta el token de GitHub."
+    files = exportar_estatico(t, db.list_entries(tid), base_url)
+    url = publicar_github(files, cfg["repo"], cfg["token"], t["token"])
+    return True, url
+
+
+def auto_publicar(tid: int, base_url: str, callback=None) -> None:
+    """Publicación en segundo plano si está configurada y activada."""
+    cfg = config()
+    if not (cfg["repo"] and cfg["token"] and cfg["auto"]):
+        return
+
+    def _trabajo():
+        try:
+            ok, res = publicar_torneo(tid, base_url)
+        except Exception as exc:  # noqa: BLE001
+            ok, res = False, str(exc)
+        if callback:
+            try:
+                callback(ok, res)
+            except Exception:
+                pass
+
+    threading.Thread(target=_trabajo, daemon=True).start()

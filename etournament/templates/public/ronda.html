@@ -36,11 +36,11 @@
         {% if not row.bye %}
         <tr>
           <td class="center"><b>{{ row.board }}</b></td>
-          <td><a href="/p/{{ t.token }}/jugador/{{ row.white.id }}"><b>{{ row.white.name }}</b></a>
+          <td><a href="/p/{{ t.token }}/jugador/{{ row.white.id }}"><b>{{ row.white.name }}</b></a>{% if row.white.title %} <span class="badge gold">{{ row.white.title }}</span>{% endif %}
             <span class="small muted">{{ row.white.rating or '' }}</span></td>
           <td class="center result {% if row.p.result == '1-0' %}res-win{% endif %}{% if row.p.result == '0-1' %}res-loss{% endif %}">
             {{ row.result_txt if row.p.result else '—' }}</td>
-          <td><a href="/p/{{ t.token }}/jugador/{{ row.black.id }}"><b>{{ row.black.name }}</b></a>
+          <td><a href="/p/{{ t.token }}/jugador/{{ row.black.id }}"><b>{{ row.black.name }}</b></a>{% if row.black.title %} <span class="badge gold">{{ row.black.title }}</span>{% endif %}
             <span class="small muted">{{ row.black.rating or '' }}</span></td>
         </tr>
         {% endif %}
@@ -53,7 +53,7 @@
   <div style="margin-top:12px">
     <h3>Descansos</h3>
     <ul class="small" style="margin:.2rem 0 0;padding-left:18px">
-      {% for row in byes %}<li><b>{{ row.white.name }}</b> — {{ row.result_txt }}</li>{% endfor %}
+      {% for row in byes %}<li><b>{{ row.white.name }}</b>{% if row.white.title %} <span class="badge gold">{{ row.white.title }}</span>{% endif %} — {{ row.result_txt }}</li>{% endfor %}
     </ul>
   </div>
   {% endif %}

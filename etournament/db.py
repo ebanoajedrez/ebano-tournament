@@ -86,6 +86,11 @@ CREATE TABLE IF NOT EXISTS pairings (
   created_at TEXT DEFAULT ''
 );
 
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT ''
+);
+
 CREATE TABLE IF NOT EXISTS fide_cache (
   fide_id TEXT PRIMARY KEY,
   name TEXT, fed TEXT, title TEXT,
@@ -387,6 +392,65 @@ def cache_fide_players(players: list[dict]) -> None:
                 (p["fide_id"], p["name"], p.get("fed", ""), p.get("title", ""), p.get("rating_std", 0),
                  p.get("rating_rapid", 0), p.get("rating_blitz", 0), p.get("birth_year", 0), now()),
             )
+
+
+# ---------------------------------------------------------------- ajustes y copias
+
+def get_setting(key: str, default: str = "") -> str:
+    with connect() as conn:
+        r = conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return r["value"] if r else default
+
+
+def set_setting(key: str, value: str) -> None:
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (key, value or ""),
+        )
+
+
+def export_backup() -> dict:
+    """Copia de seguridad completa (torneos, jugadores y emparejamientos) en JSON."""
+    with connect() as conn:
+        return {
+            "app": "EbanoTournament",
+            "schema": 1,
+            "exported_at": now(),
+            "tournaments": [dict(r) for r in conn.execute("SELECT * FROM tournaments ORDER BY id")],
+            "entries": [dict(r) for r in conn.execute("SELECT * FROM entries ORDER BY id")],
+            "pairings": [dict(r) for r in conn.execute("SELECT * FROM pairings ORDER BY id")],
+        }
+
+
+def import_backup(data: dict) -> dict:
+    """Restaura una copia de seguridad: sustituye todos los torneos, jugadores y rondas."""
+    if not isinstance(data, dict) or not isinstance(data.get("tournaments"), list) or not isinstance(data.get("entries"), list):
+        raise ValueError("El archivo no es una copia de seguridad de ÉbanoTournament.")
+    counts = {}
+    with connect() as conn:
+        conn.execute("DELETE FROM pairings")
+        conn.execute("DELETE FROM entries")
+        conn.execute("DELETE FROM tournaments")
+        for table in ("tournaments", "entries", "pairings"):
+            rows = data.get(table) or []
+            cols_db = [r["name"] for r in conn.execute(f"PRAGMA table_info({table})") if r["name"] != "id"]
+            n = 0
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                cols = [c for c in cols_db if c in row]
+                if not cols:
+                    continue
+                marks = ", ".join("?" for _ in cols)
+                conn.execute(
+                    f"INSERT INTO {table} (id, {', '.join(cols)}) VALUES (?, {marks})",
+                    [row.get("id")] + [row.get(c) for c in cols],
+                )
+                n += 1
+            counts[table] = n
+    return counts
 
 
 def search_fide_cache(q: str, limit: int = 25) -> list[dict]:

@@ -42,6 +42,8 @@ Opciones: `--port 9000`, `--navegador`, `--no-browser`, `--host 127.0.0.1`.
   progresiva, victorias, partidas ganadas, partidas/victorias con negras, media de Elo
   de rivales, dorsal y Elo; gestión de byes e incomparecencias (C.07 §16); clasificación
   **tras cada ronda** y **filtrada por categoría**.
+- **Enlace permanente** (GitHub Pages) con copia estática del torneo desde el primer día; **importar/exportar
+  jugadores** en CSV; **copia de seguridad** JSON completa (descargar/restaurar).
 - **Público con QR** (`/p/<token>`): portada, clasificación, clasificación por categoría,
   ronda actual y anteriores, próxima ronda, jugadores inscritos, ficha de jugador
   (rivales, colores, próxima partida) y cuadro cruzado. Pensado para móvil.

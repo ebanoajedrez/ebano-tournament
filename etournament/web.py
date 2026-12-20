@@ -1,11 +1,15 @@
 """Servidor web local (FastAPI): administración y páginas públicas con QR."""
 from __future__ import annotations
 
+import csv
+import io
 import json
 import os
+import re
 import threading
 import time
 import urllib.parse
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
@@ -13,7 +17,9 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import APP_NAME, __version__, categories, db, fide, league, publish, ratings, swiss, tiebreaks, trf
+from starlette.concurrency import run_in_threadpool
+
+from . import APP_NAME, __version__, categories, db, estatico, fide, league, publish, ratings, swiss, tiebreaks, trf
 
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
@@ -108,6 +114,14 @@ def _public_urls(t: dict) -> dict:
 
 def _flash(request: Request) -> dict:
     return {"err": request.query_params.get("err", ""), "ok": request.query_params.get("ok", "")}
+
+
+def _auto_publicar(tid: int) -> None:
+    """Si el enlace permanente está configurado con publicación automática, republica."""
+    try:
+        estatico.auto_publicar(tid, f"http://127.0.0.1:{SERVER_PORT}")
+    except Exception:
+        pass
 
 
 def _load_entries(t: dict) -> list[dict]:
@@ -310,6 +324,7 @@ def admin_editar_post(
     db.update_tournament(tid, **fields)
     if int(t.get("current_round") or 0) == 0:
         db.assign_tpns(tid)  # el orden inicial depende del ritmo (Elo que se usa)
+    _auto_publicar(tid)
     return _ok(f"/admin/torneo/{tid}", "Torneo actualizado.")
 
 
@@ -317,6 +332,214 @@ def admin_editar_post(
 def admin_borrar(tid: int):
     db.delete_tournament(tid)
     return _ok("/admin", "Torneo borrado.")
+
+
+# ------------------------------------------------ jugadores: CSV y copia de seguridad
+
+_CSV_SYN = {
+    "nombre": "name", "name": "name", "jugador": "name", "jugadora": "name",
+    "apellidos_nombre": "name", "nombre_completo": "name", "apellidos": "name", "nombres": "name",
+    "fide_id": "fide_id", "id_fide": "fide_id", "idfide": "fide_id", "id": "fide_id", "fide": "fide_id",
+    "fed": "fed", "federacion": "fed", "titulo": "title", "title": "title",
+    "elo": "rating", "rating": "rating", "elo_clasico": "rating",
+    "elo_rapido": "rating_rapid", "rapido": "rating_rapid", "rapid": "rating_rapid",
+    "elo_blitz": "rating_blitz", "blitz": "rating_blitz",
+    "anio_nacimiento": "birth_year", "ano_nacimiento": "birth_year", "nacimiento": "birth_year",
+    "anio": "birth_year", "ano": "birth_year", "birth_year": "birth_year",
+    "femenino": "female", "female": "female", "sexo": "female",
+    "club": "club", "pagado": "paid", "paid": "paid",
+    "presente": "checked_in", "checked_in": "checked_in", "checkin": "checked_in",
+    "byes": "byes", "notas": "notes", "notes": "notes", "retirado_desde": "withdrawn_round",
+}
+
+
+def _parse_players_csv(text: str) -> tuple[list[dict], list[str]]:
+    """Lee jugadores de un CSV/TSV/pegado con cabecera (o nombre;elo;club sin cabecera)."""
+    text = (text or "").lstrip("\ufeff").strip()
+    if not text:
+        return [], []
+    line0 = text.splitlines()[0]
+    delim = ";" if line0.count(";") >= line0.count("\t") and line0.count(";") >= line0.count(",") else (
+        "\t" if line0.count("\t") >= line0.count(",") else ",")
+    rows = [r for r in csv.reader(io.StringIO(text), delimiter=delim) if any((c or "").strip() for c in r)]
+    if not rows:
+        return [], []
+    header = [re.sub(r"[^a-z0-9_]", "", db.normalize(c).lower().replace(" ", "_").replace("-", "_")) for c in rows[0]]
+    mapping: dict[int, str] = {}
+    for i, h in enumerate(header):
+        key = _CSV_SYN.get(h) or _CSV_SYN.get(h.replace("_", ""))
+        if key and key not in mapping.values():
+            mapping[i] = key
+    start = 1
+    if not mapping:
+        mapping = {0: "name", 1: "rating", 2: "club"}
+        start = 0
+    out: list[dict] = []
+    errors: list[str] = []
+    for ln, r in enumerate(rows[start:], start=start + 1):
+        d = {"name": "", "fide_id": "", "fed": "", "title": "", "rating": 0, "rating_rapid": 0,
+             "rating_blitz": 0, "birth_year": 0, "female": False, "club": "", "paid": False,
+             "checked_in": True, "byes": {}, "withdrawn_round": 0}
+        for i, key in mapping.items():
+            val = (r[i] if i < len(r) else "").strip()
+            if key in ("rating", "rating_rapid", "rating_blitz", "birth_year", "withdrawn_round"):
+                d[key] = int(re.sub(r"\D", "", val) or 0)
+            elif key == "checked_in":
+                d[key] = val.lower() not in ("0", "no", "false", "n")
+            elif key in ("female", "paid"):
+                d[key] = val.lower() in ("1", "si", "s", "sí", "true", "x", "f", "femenino", "mujer", "y")
+            elif key == "title":
+                d[key] = val.upper()[:3]
+            elif key == "byes":
+                for part in re.split(r"[,;\s]+", val):
+                    m = re.match(r"r?(\d+)\s*[=:]\s*(half|zero|full|1/2|0|1)", part, re.I)
+                    if m:
+                        v = m.group(2).lower()
+                        d["byes"][m.group(1)] = {"1/2": "half", "0": "zero", "1": "full"}.get(v, v)
+            elif key == "notes":
+                continue
+            else:
+                d[key] = val
+        if not d["name"]:
+            errors.append(f"Línea {ln}: sin nombre")
+            continue
+        out.append(d)
+    return out, errors
+
+
+@app.get("/admin/torneo/{tid}/jugadores.csv")
+def admin_jugadores_csv(tid: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    entries = sorted(db.list_entries(tid), key=lambda e: (int(e.get("tpn") or 0), e["id"]))
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=";", lineterminator="\n")
+    w.writerow(["tpn", "nombre", "fide_id", "titulo", "fed", "elo", "elo_rapido", "elo_blitz",
+                "anio_nacimiento", "femenino", "club", "pagado", "presente", "byes", "retirado_desde"])
+    for e in entries:
+        byes = ",".join(f"{r}={v}" for r, v in sorted((e.get("byes_d") or {}).items(), key=lambda kv: int(kv[0])))
+        w.writerow([e["tpn"], e["name"], e["fide_id"], e["title"], e["fed"],
+                    e["rating"] or "", e["rating_rapid"] or "", e["rating_blitz"] or "",
+                    e["birth_year"] or "", "1" if e["female"] else "0", e["club"] or "",
+                    "1" if e["paid"] else "0", "1" if e["checked_in"] else "0", byes, e["withdrawn_round"] or ""])
+    data = "\ufeff" + buf.getvalue()
+    return Response(data, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="jugadores_{t["token"]}.csv"'})
+
+
+@app.post("/admin/torneo/{tid}/jugadores/importar")
+async def admin_importar_jugadores(request: Request, tid: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    form = await request.form()
+    text = ""
+    up = form.get("archivo")
+    if up is not None and hasattr(up, "read"):
+        try:
+            raw = await up.read()
+            if raw:
+                text = raw.decode("utf-8-sig", errors="replace")
+        except Exception:
+            text = ""
+    if not text.strip():
+        text = str(form.get("pegado") or "")
+    if not text.strip():
+        return _err(f"/admin/torneo/{tid}/jugadores", "No has subido ningún archivo ni pegado jugadores.")
+    players, errors = _parse_players_csv(text)
+    existing = db.list_entries(tid)
+    have_ids = {e["fide_id"] for e in existing if e.get("fide_id")}
+    have_names = {db.normalize(e["name"]) for e in existing}
+    started = int(t.get("current_round") or 0) > 0
+    added = skipped = 0
+    for p in players:
+        if (p.get("fide_id") and p["fide_id"] in have_ids) or db.normalize(p["name"]) in have_names:
+            skipped += 1
+            continue
+        eid = db.add_entry(tid, p)
+        extra = {}
+        if p.get("byes"):
+            extra["byes"] = p["byes"]
+        if p.get("withdrawn_round") and int(p["withdrawn_round"]) > 0:
+            extra["withdrawn_round"] = int(p["withdrawn_round"])
+        if extra:
+            db.update_entry(eid, **extra)
+        if p.get("fide_id"):
+            have_ids.add(p["fide_id"])
+        have_names.add(db.normalize(p["name"]))
+        if started:
+            db.append_entry_tpn(tid)
+        added += 1
+    if added and not started:
+        db.assign_tpns(tid)
+    msg = f"Importados {added} jugadores ({skipped} repetidos omitidos)."
+    if errors:
+        msg += " Avisos: " + "; ".join(errors[:3])
+    if not players and not errors:
+        msg = "No se encontraron jugadores en el texto."
+    if added:
+        _auto_publicar(tid)
+    return _ok(f"/admin/torneo/{tid}/jugadores", msg)
+
+
+@app.get("/admin/backup.json")
+def admin_backup():
+    data = db.export_backup()
+    fname = "ebano-backup-" + datetime.now().strftime("%Y%m%d-%H%M") + ".json"
+    return Response(json.dumps(data, ensure_ascii=False, indent=1), media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="{fname}"'})
+
+
+@app.post("/admin/backup/restaurar")
+async def admin_backup_restaurar(request: Request):
+    form = await request.form()
+    up = form.get("archivo")
+    try:
+        if up is None or not hasattr(up, "read"):
+            raise ValueError("falta el archivo")
+        raw = await up.read()
+        data = json.loads(raw.decode("utf-8-sig"))
+        counts = db.import_backup(data)
+    except Exception as exc:  # noqa: BLE001
+        return _err("/admin", f"No se pudo restaurar la copia: {exc}")
+    return _ok("/admin", f"Copia restaurada: {counts.get('tournaments', 0)} torneos, "
+                          f"{counts.get('entries', 0)} jugadores, {counts.get('pairings', 0)} emparejamientos.")
+
+
+@app.post("/admin/torneo/{tid}/publicar/estatico")
+async def admin_publicar_estatico(request: Request, tid: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    form = await request.form()
+    repo = str(form.get("repo") or "").strip()
+    gh_token = str(form.get("gh_token") or "").strip()
+    auto = "1" if form.get("auto") else "0"
+    if repo:
+        db.set_setting("gh_repo", repo)
+    if gh_token:
+        db.set_setting("gh_token", gh_token)
+    db.set_setting("gh_auto", auto)
+    try:
+        ok, res = await run_in_threadpool(estatico.publicar_torneo, tid, f"http://127.0.0.1:{SERVER_PORT}")
+    except Exception as exc:  # noqa: BLE001
+        ok, res = False, str(exc)
+    if not ok:
+        return _err(f"/admin/torneo/{tid}/publicar", f"No se pudo publicar: {res}")
+    return _ok(f"/admin/torneo/{tid}/publicar",
+               f"Publicado. Enlace permanente: {res} (la primera vez GitHub Pages tarda ~1 minuto en activarse).")
+
+
+@app.post("/admin/torneo/{tid}/publicar/estatico/ahora")
+async def admin_publicar_estatico_ahora(tid: int):
+    try:
+        ok, res = await run_in_threadpool(estatico.publicar_torneo, tid, f"http://127.0.0.1:{SERVER_PORT}")
+    except Exception as exc:  # noqa: BLE001
+        ok, res = False, str(exc)
+    if not ok:
+        return _err(f"/admin/torneo/{tid}/publicar", f"No se pudo publicar: {res}")
+    return _ok(f"/admin/torneo/{tid}/publicar", f"Publicado de nuevo: {res}")
 
 
 @app.get("/admin/torneo/{tid}/jugadores", response_class=HTMLResponse)
@@ -366,6 +589,7 @@ def admin_add_jugador(
         db.assign_tpns(tid)
     else:
         db.append_entry_tpn(tid)
+    _auto_publicar(tid)
     return _ok(f"/admin/torneo/{tid}/jugadores", f"Jugador añadido: {name}")
 
 
@@ -388,19 +612,24 @@ async def admin_jugador_accion(request: Request, tid: int, eid: int):
         if int(t.get("current_round") or 0) > 0:
             return _err(f"/admin/torneo/{tid}/jugadores", "No se puede borrar con el torneo empezado; usa 'Retirar'.")
         db.delete_entry(eid)
+        _auto_publicar(tid)
         return _ok(f"/admin/torneo/{tid}/jugadores", "Jugador borrado.")
     if accion == "pagado":
         db.update_entry(eid, paid=0 if e.get("paid") else 1)
+        _auto_publicar(tid)
         return _ok(f"/admin/torneo/{tid}/jugadores")
     if accion == "checkin":
         db.update_entry(eid, checked_in=0 if e.get("checked_in") else 1)
+        _auto_publicar(tid)
         return _ok(f"/admin/torneo/{tid}/jugadores")
     if accion == "retirar":
         cur = int(t.get("current_round") or 0)
         db.update_entry(eid, withdrawn_round=max(1, cur + 1))
+        _auto_publicar(tid)
         return _ok(f"/admin/torneo/{tid}/jugadores", f"Retirado: {e['name']} (no se emparejará más).")
     if accion == "reincorporar":
         db.update_entry(eid, withdrawn_round=0)
+        _auto_publicar(tid)
         return _ok(f"/admin/torneo/{tid}/jugadores", f"Reincorporado: {e['name']}")
     if accion == "bye":
         rnd = _int(form.get("round"), 0)
@@ -411,6 +640,7 @@ async def admin_jugador_accion(request: Request, tid: int, eid: int):
         else:
             byes.pop(str(rnd), None)
         db.update_entry(eid, byes=byes)
+        _auto_publicar(tid)
         return _ok(f"/admin/torneo/{tid}/jugadores", f"Bye de la ronda {rnd} actualizado.")
     if accion == "editar":
         db.update_entry(
@@ -429,6 +659,7 @@ async def admin_jugador_accion(request: Request, tid: int, eid: int):
         )
         if int(t.get("current_round") or 0) == 0:
             db.assign_tpns(tid)
+        _auto_publicar(tid)
         return _ok(f"/admin/torneo/{tid}/jugadores", "Jugador actualizado.")
     return _err(f"/admin/torneo/{tid}/jugadores", "Acción desconocida.")
 
@@ -526,6 +757,7 @@ async def admin_incidencias_post(request: Request, tid: int):
             db.update_entry(e["id"], byes=byes)
             if cambio:
                 changed_byes += 1
+    _auto_publicar(tid)
     return _ok(f"/admin/torneo/{tid}/incidencias",
                f"Guardado: {changed_byes} cambios de bye y {changed_wd} de retirada.")
 
@@ -536,6 +768,7 @@ def admin_emparejar(tid: int):
         n = swiss.generate_next_round(tid)
     except swiss.PairingError as exc:
         return _err(f"/admin/torneo/{tid}", str(exc))
+    _auto_publicar(tid)
     return _ok(f"/admin/torneo/{tid}/ronda/{n}", f"Ronda {n} emparejada.")
 
 
@@ -582,6 +815,7 @@ async def admin_resultados(request: Request, tid: int, n: int):
                 db.set_result(p["id"], val)
             else:
                 return _err(f"/admin/torneo/{tid}/ronda/{n}", "Resultado no válido.")
+    _auto_publicar(tid)
     if db.round_complete(tid, n):
         return _ok(f"/admin/torneo/{tid}", f"Ronda {n} cerrada. Clasificación actualizada.")
     return _ok(f"/admin/torneo/{tid}/ronda/{n}", "Resultados guardados (faltan partidas por cerrar).")
@@ -598,6 +832,7 @@ def admin_deshacer(tid: int, n: int):
         swiss.undo_last_round(tid)
     except swiss.PairingError as exc:
         return _err(f"/admin/torneo/{tid}", str(exc))
+    _auto_publicar(tid)
     return _ok(f"/admin/torneo/{tid}", f"Ronda {n} deshecha.")
 
 
@@ -646,10 +881,15 @@ def admin_publicar(request: Request, tid: int):
         pg["qr_local"] = "/qr.svg?data=" + urllib.parse.quote(pg["url_local"], safe="")
         pg["qr_public"] = ("/qr.svg?data=" + urllib.parse.quote(pg["url_public"], safe="")) if pg["url_public"] else ""
         pg["pretty_local"] = pg["url_local"].replace("http://", "")
+    cfg = estatico.config()
+    url_perm = estatico.url_permanente(cfg["repo"], t["token"]) if (cfg["token"] and cfg["repo"]) else ""
     return templates.TemplateResponse(request, "admin/publicar.html", {
         "t": t, "urls": urls, "pages": pages, "qr_home_local": "/qr.svg?data=" + urllib.parse.quote(local, safe=""),
         "qr_home_public": ("/qr.svg?data=" + urllib.parse.quote(pub, safe="")) if pub else "",
         "flash": _flash(request), "app_name": APP_NAME, "tunnel": urls["tunnel"],
+        "pub": {"repo": cfg["repo"], "token_set": bool(cfg["token"]), "auto": cfg["auto"],
+                "url": url_perm,
+                "qr": ("/qr.svg?data=" + urllib.parse.quote(url_perm, safe="")) if url_perm else ""},
     })
 
 

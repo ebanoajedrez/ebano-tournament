@@ -37,4 +37,17 @@
   </div>
 </div>
 {% endfor %}
+
+<div class="card" id="copia">
+  <h2 style="margin-top:0">Copia de seguridad</h2>
+  <p class="small muted">Descarga un archivo JSON con todos los torneos, jugadores y emparejamientos de este equipo.
+    Para recuperarlo en este o en otro ordenador, súbelo con «Restaurar copia»: <b>sustituye</b> todo lo que haya.</p>
+  <div class="row" style="align-items:flex-start;gap:18px;flex-wrap:wrap">
+    <a class="btn" href="/admin/backup.json">⬇ Descargar copia de seguridad</a>
+    <form method="post" action="/admin/backup/restaurar" enctype="multipart/form-data" class="row" data-confirm="¿Restaurar esta copia? Se sustituirán todos los torneos actuales.">
+      <input type="file" name="archivo" accept=".json" required>
+      <button class="btn danger" type="submit">Restaurar copia</button>
+    </form>
+  </div>
+</div>
 {% endblock %}

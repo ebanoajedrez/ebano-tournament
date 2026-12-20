@@ -46,7 +46,7 @@
         {% if next_game.board %} · Mesa <b>{{ next_game.board }}</b>{% endif %}</p>
       {% if next_game.opp %}
         <p style="font-size:1.1rem;margin:.3rem 0"><b>{{ next_game.color }}</b> contra
-          <a href="/p/{{ t.token }}/jugador/{{ next_game.opp.id }}"><b>{{ next_game.opp.name }}</b></a>
+          <a href="/p/{{ t.token }}/jugador/{{ next_game.opp.id }}"><b>{{ next_game.opp.name }}</b></a>{% if next_game.opp.title %} <span class="badge gold">{{ next_game.opp.title }}</span>{% endif %}
           {% if next_game.opp.rating %}<span class="muted">({{ next_game.opp.rating }})</span>{% endif %}
         </p>
       {% else %}
@@ -71,7 +71,7 @@
       {% for h in history %}
         <tr>
           <td class="center"><b>{{ h.round }}</b></td>
-          <td>{% if h.opp %}<a href="/p/{{ t.token }}/jugador/{{ h.opp.id }}"><b>{{ h.opp.name }}</b></a>{% if h.opp.rating %} <span class="small muted">{{ h.opp.rating }}</span>{% endif %}{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td>{% if h.opp %}<a href="/p/{{ t.token }}/jugador/{{ h.opp.id }}"><b>{{ h.opp.name }}</b></a>{% if h.opp.title %} <span class="badge gold">{{ h.opp.title }}</span>{% endif %}{% if h.opp.rating %} <span class="small muted">{{ h.opp.rating }}</span>{% endif %}{% else %}<span class="muted">—</span>{% endif %}</td>
           <td>{{ h.color }}</td>
           <td class="center result {% if h.result == '1' or h.result == 'PAB' %}res-win{% elif h.result == '0' or h.result == '0 bye' %}res-loss{% endif %}">{{ h.result }}</td>
         </tr>

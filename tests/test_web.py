@@ -331,3 +331,121 @@ def test_parse_fide_html():
     assert p["fide_id"] == "14200352" and p["name"] == "NUÑEZ, Luis" and p["fed"] == "ESP"
     assert (p["rating_std"], p["rating_rapid"], p["rating_blitz"], p["birth_year"]) == (2640, 2610, 2595, 1995)
     assert p["title"] == "GM"
+
+
+def test_titulos_en_las_tablas(client):
+    tid = _crear_torneo(client, "suizo", "2")
+    for i in range(4):
+        _add_player(client, tid, f"JUG {i+1}", str(2000 - i * 100))
+    e = db.list_entries(tid)[0]
+    db.update_entry(e["id"], title="GM")
+    token = db.get_tournament(tid)["token"]
+    client.post(f"/admin/torneo/{tid}/emparejar")
+    for url in [f"/admin/torneo/{tid}", f"/admin/torneo/{tid}/ronda/1", f"/admin/torneo/{tid}/incidencias",
+                f"/p/{token}", f"/p/{token}/ronda/1", f"/p/{token}/proximas", f"/p/{token}/cuadro",
+                f"/p/{token}/jugadores"]:
+        r = client.get(url)
+        assert r.status_code == 200, url
+        assert "badge gold\">GM<" in r.text, f"falta el título en {url}"
+
+
+def test_exportar_importar_jugadores_csv(client):
+    tid = _crear_torneo(client, "suizo", "2")
+    _add_player(client, tid, "PEREZ, Ana", "1800")
+    e = db.list_entries(tid)[0]
+    db.update_entry(e["id"], fide_id="2200001", title="WFM", club="Ébano", female=1, byes={"2": "half"})
+    r = client.get(f"/admin/torneo/{tid}/jugadores.csv")
+    assert r.status_code == 200 and "PEREZ, Ana" in r.text and "WFM" in r.text and "2=half" in r.text
+    csv_txt = r.text
+    # importar el CSV en otro torneo
+    tid2 = _crear_torneo(client, "suizo", "3")
+    r2 = client.post(f"/admin/torneo/{tid2}/jugadores/importar",
+                     files={"archivo": ("jugadores.csv", csv_txt.encode("utf-8"), "text/csv")})
+    assert r2.status_code == 200
+    e2 = db.list_entries(tid2)
+    assert len(e2) == 1
+    assert e2[0]["name"] == "PEREZ, Ana" and e2[0]["title"] == "WFM" and e2[0]["rating"] == 1800
+    assert e2[0]["fide_id"] == "2200001" and e2[0]["female"] == 1 and e2[0]["byes_d"] == {"2": "half"}
+    assert e2[0]["tpn"] == 1
+    # reimportar: repetido → no se duplica
+    client.post(f"/admin/torneo/{tid2}/jugadores/importar",
+                files={"archivo": ("jugadores.csv", csv_txt.encode("utf-8"), "text/csv")})
+    assert len(db.list_entries(tid2)) == 1
+    # pegar filas desde Excel con cabecera en español
+    tid3 = _crear_torneo(client, "liga", "0")
+    pegado = "Apellidos, Nombre;Elo;Club;Titulo\nGARCIA, Luis;1650;Ébano;FM\nRODRIGUEZ, Marta;1500;Ajedrez Tfe;"
+    r3 = client.post(f"/admin/torneo/{tid3}/jugadores/importar", data={"pegado": pegado})
+    assert r3.status_code == 200
+    e3 = db.list_entries(tid3)
+    assert len(e3) == 2 and {x["title"] for x in e3} == {"FM", ""}
+    assert any(x["name"] == "GARCIA, Luis" and x["club"] == "Ébano" for x in e3)
+
+
+def test_backup_exportar_y_restaurar(client):
+    import json as _json
+    tid = _crear_torneo(client, "suizo", "2")
+    _add_player(client, tid, "BACKUP, Juan", "1700")
+    _add_player(client, tid, "BACKUP, Rosa", "1600")
+    client.post(f"/admin/torneo/{tid}/emparejar")
+    r = client.get("/admin/backup.json")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["app"] == "EbanoTournament"
+    n_t, n_e, n_p = len(data["tournaments"]), len(data["entries"]), len(data["pairings"])
+    assert n_t >= 1 and n_e == 2 and n_p >= 1
+    client.post(f"/admin/torneo/{tid}/borrar")
+    assert len(db.list_tournaments()) == n_t - 1
+    r2 = client.post("/admin/backup/restaurar",
+                     files={"archivo": ("backup.json", _json.dumps(data).encode("utf-8"), "application/json")})
+    assert r2.status_code == 200
+    assert len(db.list_tournaments()) == n_t
+    assert len(db.list_entries(tid)) == 2
+    assert len(db.list_pairings(tid)) == n_p
+    # archivo inválido → error controlado
+    r3 = client.post("/admin/backup/restaurar",
+                     files={"archivo": ("x.json", b'{"foo": 1}', "application/json")})
+    assert r3.status_code == 200
+    assert len(db.list_tournaments()) == n_t
+
+
+def test_exportar_estatico_y_url_permanente(client):
+    import socket
+    import threading
+    import time as _time
+    import uvicorn
+    from etournament import estatico
+    tid = _crear_torneo(client, "suizo", "2")
+    for i in range(4):
+        _add_player(client, tid, f"EST {i+1}", str(1900 - i * 100))
+    client.post(f"/admin/torneo/{tid}/emparejar")
+    token = db.get_tournament(tid)["token"]
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    server = uvicorn.Server(uvicorn.Config(web.app, host="127.0.0.1", port=port, log_level="error"))
+    hilo = threading.Thread(target=server.run, daemon=True)
+    hilo.start()
+    for _ in range(60):
+        if getattr(server, "started", False):
+            break
+        _time.sleep(0.1)
+    try:
+        files = estatico.exportar_estatico(db.get_tournament(tid), db.list_entries(tid), f"http://127.0.0.1:{port}")
+    finally:
+        server.should_exit = True
+        hilo.join(timeout=5)
+    assert {"index.html", "clasificacion.html", "proximas.html", "jugadores.html", "cuadro.html",
+            "ronda-1.html", "estilo.css", "icono.png"}.issubset(files.keys())
+    for n, b in files.items():
+        if n.endswith(".html"):
+            html = b.decode("utf-8")
+            assert f'href="/p/{token}' not in html, f"enlace sin reescribir en {n}"
+            assert '/static/app.css' not in html
+    idx = files["index.html"].decode("utf-8")
+    assert 'href="clasificacion.html"' in idx and "refresh" in idx
+    assert any(n.startswith("jugador-") for n in files)
+    assert estatico.url_permanente("ebanoajedrez/torneos", "abc123") == "https://ebanoajedrez.github.io/torneos/abc123/"
+    # página de publicar con la sección del enlace permanente
+    r = client.get(f"/admin/torneo/{tid}/publicar")
+    assert r.status_code == 200 and "Enlace permanente" in r.text and "Configurar el enlace permanente" in r.text

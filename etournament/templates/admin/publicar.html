@@ -44,6 +44,47 @@
   </div>
 </div>
 
+<div class="card" id="permanente">
+  <h2 style="margin-top:0">Enlace permanente (GitHub Pages) — desde el primer día</h2>
+  <p class="small">Publica una <b>copia estática</b> del torneo en Internet con una dirección que <b>no cambia</b>:
+    <code>https://tu-usuario.github.io/tu-repositorio/&lt;token&gt;/</code>. Funciona aunque el portátil esté apagado
+    (muestra la última copia publicada) y puedes crear el enlace <b>mucho antes</b> del torneo: los jugadores
+    van apareciendo en la lista de inscritos según se apunten. Con «publicar automáticamente» se actualiza sola
+    al guardar jugadores, emparejar, guardar resultados o cerrar rondas.</p>
+  {% if pub.url %}
+  <div class="row" style="align-items:flex-start;gap:18px;flex-wrap:wrap">
+    <img src="{{ pub.qr }}" alt="QR enlace permanente" style="width:150px;height:150px;border-radius:10px;border:1px solid var(--line)">
+    <div style="flex:1;min-width:260px">
+      <div class="link-box">{{ pub.url }}</div>
+      <div class="row" style="margin-top:8px">
+        <button type="button" class="btn small" data-copy="{{ pub.url }}">Copiar enlace permanente</button>
+        <a class="btn small" href="{{ pub.url }}" target="_blank">Abrir ↗</a>
+        <form method="post" action="/admin/torneo/{{ t.id }}/publicar/estatico/ahora" class="inline">
+          <button class="btn small primary" type="submit">Publicar ahora</button>
+        </form>
+      </div>
+      <p class="muted small" style="margin-top:6px">Repositorio: <b>{{ pub.repo }}</b> · token: {{ 'guardado' if pub.token_set else 'falta' }} · publicación automática: {{ 'sí' if pub.auto else 'no' }}</p>
+    </div>
+  </div>
+  {% endif %}
+  <details {% if not pub.url %}open{% endif %} style="margin-top:10px">
+    <summary><b>{{ 'Cambiar configuración' if pub.url else 'Configurar el enlace permanente' }}</b> (se hace una sola vez)</summary>
+    <form method="post" action="/admin/torneo/{{ t.id }}/publicar/estatico" style="margin-top:10px">
+      <div class="field-row two">
+        <div class="field"><label>Repositorio de GitHub (usuario/repositorio, público)</label>
+          <input type="text" name="repo" placeholder="ebanoajedrez/torneos" value="{{ pub.repo }}"></div>
+        <div class="field"><label>Token de GitHub (se guarda solo en este equipo)</label>
+          <input type="password" name="gh_token" placeholder="{{ 'guardado · déjalo vacío para no cambiarlo' if pub.token_set else 'ghp_… o github_pat_…' }}"></div>
+      </div>
+      <label class="check"><input type="checkbox" name="auto" value="1" {% if pub.auto %}checked{% endif %}> <span>Publicar automáticamente al guardar jugadores, emparejar o cerrar rondas</span></label>
+      <div class="row" style="margin-top:8px">
+        <button class="btn gold" type="submit">Guardar y publicar ahora</button>
+        <span class="muted small">Cómo: crea un repositorio <b>público</b> en GitHub y un token clásico con permiso <b>repo</b> (GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)). La primera vez GitHub Pages tarda ~1 minuto en activar la dirección.</span>
+      </div>
+    </form>
+  </details>
+</div>
+
 <div class="card">
   <h2 style="margin-top:0">Páginas y sus QR</h2>
   <div class="qr-grid">

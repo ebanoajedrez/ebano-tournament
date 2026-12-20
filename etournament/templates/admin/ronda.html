@@ -53,7 +53,7 @@
           <tr>
             <td class="center">{{ row.p.board }}</td>
             <td>
-              <b>{{ row.white.name if row.white else '—' }}</b>
+              <b>{{ row.white.name if row.white else '—' }}</b>{% if row.white and row.white.title %} <span class="badge gold">{{ row.white.title }}</span>{% endif %}
               <div class="small muted">{{ row.white.club if row.white and row.white.club else '' }} {{ row.white.rating if row.white and row.white.rating else '' }}</div>
             </td>
             <td class="center">
@@ -65,7 +65,7 @@
               </select>
             </td>
             <td>
-              <b>{{ row.black.name if row.black else '—' }}</b>
+              <b>{{ row.black.name if row.black else '—' }}</b>{% if row.black and row.black.title %} <span class="badge gold">{{ row.black.title }}</span>{% endif %}
               <div class="small muted">{{ row.black.club if row.black and row.black.club else '' }} {{ row.black.rating if row.black and row.black.rating else '' }}</div>
             </td>
           </tr>
@@ -81,7 +81,7 @@
       <h3>Descansos y byes</h3>
       <ul class="small" style="margin:.2rem 0 0;padding-left:18px">
         {% for row in byes %}
-          <li>{{ row.white.name }} — {{ row.bye }}</li>
+          <li>{{ row.white.name }}{% if row.white.title %} <span class="badge gold">{{ row.white.title }}</span>{% endif %} — {{ row.bye }}</li>
         {% endfor %}
       </ul>
     </div>

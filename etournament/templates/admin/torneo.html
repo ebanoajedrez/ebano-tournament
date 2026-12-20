@@ -81,9 +81,9 @@
       {% for r in last_round_rows %}
         <tr>
           <td class="center">{{ r.board if r.board else '—' }}</td>
-          <td>{{ r.white.name if r.white else '—' }}</td>
+          <td>{{ r.white.name if r.white else '—' }}{% if r.white and r.white.title %} <span class="badge gold">{{ r.white.title }}</span>{% endif %}</td>
           <td class="center result">{{ r.result }}</td>
-          <td>{% if r.bye %}<span class="muted small">{{ r.white.name if r.white else '' }}</span>{% else %}{{ r.black.name if r.black else '—' }}{% endif %}</td>
+          <td>{% if r.bye %}<span class="muted small">{{ r.white.name if r.white else '' }}</span>{% else %}{{ r.black.name if r.black else '—' }}{% if r.black and r.black.title %} <span class="badge gold">{{ r.black.title }}</span>{% endif %}{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>

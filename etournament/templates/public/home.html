@@ -35,7 +35,7 @@
         {% for r in top %}
           <tr>
             <td class="num pos {{ 'first' if loop.first else '' }}">{{ r.position }}</td>
-            <td><a href="/p/{{ t.token }}/jugador/{{ r.entry_id }}"><b>{{ r.entry.name }}</b></a>
+            <td><a href="/p/{{ t.token }}/jugador/{{ r.entry_id }}"><b>{{ r.entry.name }}</b></a>{% if r.entry.title %} <span class="badge gold">{{ r.entry.title }}</span>{% endif %}
               <div class="small muted">{{ r.entry.club or '' }}{% if r.entry.club and r.entry.rating %} · {% endif %}{{ r.entry.rating or '' }}</div>
             </td>
             <td class="num score">{{ '%.1f'|format(r.score) }}</td>
