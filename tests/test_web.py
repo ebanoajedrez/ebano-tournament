@@ -460,6 +460,7 @@ def test_banderas_categorias_propias_y_fide_esp_primero(client):
 
     assert flags.bandera("ESP") == "🇪🇸" and flags.bandera("FRA") == "🇫🇷"
     assert "bandera-fide.svg" in flags.bandera("") and "bandera-fide.svg" in flags.bandera("FID")
+    assert flags.bandera("FID").startswith("<img") and 'class="bandera"' in flags.bandera("FID")
     assert "bandera-fide.svg" in flags.bandera("XXX")  # federación desconocida → bandera FIDE
     orden = fide._espanoles_primero([{"fed": "FRA"}, {"fed": "ESP"}, {"fed": "GER"}, {"fed": "ESP"}])
     assert [p["fed"] for p in orden] == ["ESP", "ESP", "FRA", "GER"]
@@ -766,3 +767,17 @@ def test_descripcion_publica_y_enlace_de_inscripcion(client):
     # enlace inválido (sin dominio) se ignora
     client.post(f"/admin/torneo/{tid}/editar", data={"name": "Torneo de Prueba", "reg_url": "solo palabras"})
     assert db.get_tournament(tid)["reg_url"] == ""
+
+
+def test_lupa_buscar_jugador_en_las_listas(client):
+    tid = _crear_torneo(client, "suizo", "2")
+    _add_player(client, tid, "PEREZ, Ana", "1900")
+    _add_player(client, tid, "GOMEZ, Luis", "1800")
+    token = db.get_tournament(tid)["token"]
+    for url in (f"/admin/torneo/{tid}/jugadores", f"/p/{token}/jugadores"):
+        html = client.get(url).text
+        assert 'data-filtra="#tabla-jugadores"' in html, url
+        assert 'id="tabla-jugadores"' in html, url
+        assert 'id="q-jug"' in html and "🔍" in html, url
+        assert 'data-buscar="PEREZ, Ana' in html and 'data-buscar="GOMEZ, Luis' in html, url
+    assert "data-filtra" in client.get("/static/app.js").text

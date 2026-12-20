@@ -210,6 +210,34 @@
     });
   });
 
+  // ---------- Lupa: buscar/filtrar filas de una tabla ----------
+  function norm(s) {
+    return (s || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  }
+  document.querySelectorAll('input[data-filtra]').forEach(function (inp) {
+    var tabla = document.querySelector(inp.getAttribute('data-filtra'));
+    if (!tabla) return;
+    var filas = Array.prototype.slice.call(tabla.querySelectorAll('tbody tr')).filter(function (tr) {
+      return !tr.hasAttribute('data-sin-filtro');
+    });
+    filas.forEach(function (tr) {
+      tr.setAttribute('data-busq', norm(tr.getAttribute('data-buscar') || tr.textContent));
+    });
+    var cont = document.getElementById(inp.getAttribute('data-contador') || '');
+    function filtrar() {
+      var toks = norm(inp.value).split(/\s+/).filter(Boolean);
+      var vis = 0;
+      filas.forEach(function (tr) {
+        var ok = toks.every(function (t) { return (tr.getAttribute('data-busq') || '').indexOf(t) >= 0; });
+        tr.style.display = ok ? '' : 'none';
+        if (ok) vis++;
+      });
+      if (cont) cont.textContent = toks.length ? (vis + ' de ' + filas.length + ' jugadores') : '';
+    }
+    inp.addEventListener('input', filtrar);
+    inp.addEventListener('search', filtrar);
+  });
+
   // barra de estado: modo ventana
   setTimeout(function () {
     var sb = document.getElementById('sb-modo');
