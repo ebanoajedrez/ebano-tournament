@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Torneos · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="row between">
+  <div>
+    <h1>Torneos</h1>
+    <p class="muted small">ÉbanoTournament {{ version }} · suizo FIDE (holandés) y liga · funciona sin Internet</p>
+  </div>
+  <a class="btn primary" href="/admin/nuevo">+ Nuevo torneo</a>
+</div>
+
+{% if not tours %}
+<div class="card">
+  <p>No hay torneos todavía. Crea el primero con <b>+ Nuevo torneo</b>: te pedirá tipo, fechas, rondas y desempates.</p>
+</div>
+{% endif %}
+
+{% for t in tours %}
+<div class="card">
+  <div class="row between">
+    <div>
+      <h2 style="margin:.1rem 0 .25rem"><a href="/admin/torneo/{{ t.id }}">{{ t.name }}</a></h2>
+      <div class="row small muted" style="gap:6px 14px">
+        <span class="badge {{ 'green' if t.type == 'suizo' else 'blue' }}">{{ 'Suizo' if t.type == 'suizo' else 'Liga' }}</span>
+        <span>{{ t.n_players }} jugadores</span>
+        <span>{{ t.rounds }} rondas</span>
+        {% if t.start_date %}<span>{{ t.start_date }}{% if t.end_date and t.end_date != t.start_date %} → {{ t.end_date }}{% endif %}</span>{% endif %}
+        {% if t.venue %}<span>{{ t.venue }}{% if t.city %}, {{ t.city }}{% endif %}</span>{% endif %}
+        {% if t.current_round %}<span>Ronda {{ t.current_round }} emparejada</span>{% endif %}
+      </div>
+    </div>
+    <div class="row">
+      <a class="btn small" href="/admin/torneo/{{ t.id }}">Gestionar</a>
+      <a class="btn small" href="/admin/torneo/{{ t.id }}/clasificacion">Clasificación</a>
+      <a class="btn small" href="/admin/torneo/{{ t.id }}/publicar">QR / Publicar</a>
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+<div class="card" id="copia">
+  <h2 style="margin-top:0">Copia de seguridad</h2>
+  <p class="small muted">Descarga un archivo JSON con todos los torneos, jugadores y emparejamientos de este equipo.
+    Para recuperarlo en este o en otro ordenador, súbelo con «Restaurar copia»: <b>sustituye</b> todo lo que haya.</p>
+  <div class="row" style="align-items:flex-start;gap:18px;flex-wrap:wrap">
+    <a class="btn" href="/admin/backup.json">⬇ Descargar copia de seguridad</a>
+    <form method="post" action="/admin/backup/restaurar" enctype="multipart/form-data" class="row" data-confirm="¿Restaurar esta copia? Se sustituirán todos los torneos actuales.">
+      <input type="file" name="archivo" accept=".json" required>
+      <button class="btn danger" type="submit">Restaurar copia</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Jugadores · {{ t.name }}{% endblock %}
+{% block bodyclass %}pub{% endblock %}
+{% block nav %}
+<a href="/p/{{ t.token }}">← {{ t.name }}</a>
+<a href="/p/{{ t.token }}/clasificacion">Clasificación</a>
+<a href="/p/{{ t.token }}/proximas">Próxima ronda</a>
+{% endblock %}
+{% block content %}
+{% set tab = 'jugadores' %}
+
+<div class="hero">
+  <span class="pill">{{ entries|length }} inscritos</span>
+  <h1>{{ t.name }}</h1>
+  <div class="meta"><span>Jugadores inscritos</span><span>⏱ {{ rhythm_label(t.rhythm) }}{% if t.time_control %} · {{ t.time_control }}{% endif %}</span></div>
+  {% if t.reg_url %}<div class="row" style="margin-top:10px"><a class="btn primary" href="{{ t.reg_url }}" target="_blank" rel="noopener">📝 Enlace de inscripción ↗</a></div>{% endif %}
+</div>
+
+{% include "public/_tabs.html" %}
+
+<div class="card">
+  <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+    <div class="field" style="max-width:340px;margin:0;flex:1 1 260px">
+      <label for="q-jug">🔍 Buscar jugador <span class="muted">(apellidos, nombre, club…)</span></label>
+      <input type="search" id="q-jug" placeholder="Ej.: PÉREZ o Ana" autocomplete="off" data-filtra="#tabla-jugadores" data-contador="q-jug-cont">
+    </div>
+    <span id="q-jug-cont" class="small muted"></span>
+  </div>
+  <details class="card tight" style="margin-bottom:8px">
+    <summary><b>⚙ Columnas</b> <span class="muted small">— elige qué columnas ver; pulsa en una cabecera para ordenar</span></summary>
+    <div class="row" style="gap:6px 16px;margin-top:8px">
+      {% set cols = [('jugador','Jugador', True), ('elo','Elo', True), ('year','Año', True), ('club','Club', True),
+                     ('cat','Categoría', True), ('tpn','Nº (dorsal)', False), ('fed','Federación', False)] %}
+      {% for key, lab, on in cols %}
+      <label class="check"><input type="checkbox" data-col-toggle="{{ key }}" data-tabla="pubjug" {% if on %}checked{% endif %}> <span>{{ lab }}</span></label>
+      {% endfor %}
+    </div>
+  </details>
+  <div class="table-wrap">
+    <table id="tabla-jugadores" data-configurable="pubjug">
+      <thead>
+        <tr>
+          <th class="num" data-col="tpn" data-sort-click="tpn" style="display:none">Nº</th>
+          <th data-col="jugador" data-sort-click="jugador">Jugador</th>
+          <th class="num" data-col="elo" data-sort-click="elo">Elo</th>
+          <th class="num" data-col="year" data-sort-click="year" title="Año de nacimiento">Año</th>
+          <th data-col="club" data-sort-click="club">Club</th>
+          <th data-col="cat" data-sort-click="cat">Categoría</th>
+          <th data-col="fed" data-sort-click="fed" style="display:none">Federación</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for e in entries %}
+        <tr data-buscar="{{ e.name }} {{ e.club }} {{ e.fide_id }} {{ e.fed }} {{ e.birth_year or '' }}" {% if e.withdrawn_round %}style="opacity:.55"{% endif %}>
+          <td class="num" data-col="tpn" data-sort="{{ e.tpn }}" style="display:none">{{ e.tpn }}</td>
+          <td data-col="jugador" data-sort="{{ e.name }}">
+            {% if e.title %}<span class="badge gold">{{ e.title }}</span> {% endif %}<span title="{{ e.fed or 'FIDE' }}">{{ bandera(e.fed)|safe }}</span> <a href="/p/{{ t.token }}/jugador/{{ e.id }}"><b>{{ e.name }}</b></a>
+          </td>
+          <td class="num" data-col="elo" data-sort="{{ e.rating or 0 }}">{{ e.rating if e.rating else '—' }}</td>
+          <td class="num" data-col="year" data-sort="{{ e.birth_year or 0 }}">{{ e.birth_year if e.birth_year else '—' }}</td>
+          <td data-col="club" data-sort="{{ e.club or '' }}">{{ e.club or '—' }}</td>
+          <td class="small" data-col="cat" data-sort="{{ e.labels|join(' ') }}">{{ e.labels|join(' · ') or '—' }}</td>
+          <td data-col="fed" data-sort="{{ e.fed or '' }}" style="display:none"><span title="{{ e.fed or 'FIDE' }}">{{ bandera(e.fed)|safe }}</span> {{ e.fed or 'FIDE' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if not entries %}<p class="muted">Todavía no hay jugadores inscritos.</p>{% endif %}
+</div>
+{% endblock %}

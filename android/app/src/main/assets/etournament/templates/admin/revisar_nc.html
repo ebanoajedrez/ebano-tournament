@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}No comparecidos · {{ t.name }}{% endblock %}
+{% block nav %}
+<a href="/admin/torneo/{{ t.id }}">← {{ t.name }}</a>
+{% endblock %}
+{% block content %}
+<h1>No comparecieron en la ronda {{ ronda }}</h1>
+<div class="card">
+  <p class="small muted">Marca qué hacemos con cada uno antes de emparejar la ronda {{ siguiente }}.
+    <b>Se retira del torneo</b>: no se le empareja más y sus rondas pendientes cuentan 0.
+    <b>Bye 0 en la ronda {{ siguiente }}</b>: sigue en el torneo pero descansa esa ronda sin puntos.
+    <b>Sigue</b>: se le empareja con normalidad en la ronda {{ siguiente }}.</p>
+  <form method="post" action="/admin/torneo/{{ t.id }}/revisar-no-comparecidos">
+    <div class="table-wrap">
+      <table class="table-big">
+        <thead><tr><th>Jugador</th><th>Qué hacemos</th></tr></thead>
+        <tbody>
+        {% for x in nc %}
+          <tr>
+            <td>
+              {% if x.entry.title %}<span class="badge gold">{{ x.entry.title }}</span> {% endif %}
+              <span title="{{ x.entry.fed or 'FIDE' }}">{{ bandera(x.entry.fed)|safe }}</span>
+              <b>{{ x.entry.name }}</b>
+              <div class="small muted">Nº {{ x.entry.tpn }} · {{ x.entry.club or '—' }}</div>
+            </td>
+            <td>
+              <label class="check"><input type="radio" name="dec_{{ x.entry.id }}" value="sigue" checked> <span>Sigue en el torneo (se le empareja)</span></label>
+              <label class="check"><input type="radio" name="dec_{{ x.entry.id }}" value="retirar"> <span>Se retira del torneo (no se le empareja más)</span></label>
+              <label class="check"><input type="radio" name="dec_{{ x.entry.id }}" value="bye0"> <span>Bye 0 en la ronda {{ siguiente }} (sin puntos) y sigue después</span></label>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn primary" type="submit">Aplicar y volver al torneo</button>
+      <a class="btn" href="/admin/torneo/{{ t.id }}">Cancelar (lo decido luego en el panel)</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

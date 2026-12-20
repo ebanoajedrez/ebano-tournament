@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Byes y retiradas · {{ t.name }}{% endblock %}
+{% block nav %}
+<a href="/admin/torneo/{{ t.id }}">← {{ t.name }}</a>
+<a href="/admin/torneo/{{ t.id }}/jugadores">Jugadores</a>
+<a href="/admin/torneo/{{ t.id }}/clasificacion">Clasificación</a>
+{% endblock %}
+{% block content %}
+<div class="row between">
+  <div>
+    <h1>Byes, ausencias y retiradas</h1>
+    <p class="muted small" style="max-width:760px">
+      Por jugador y ronda: <b>Juega</b>, <b>Bye ½ punto</b>, <b>Bye 0 puntos</b> (no juega) o <b>Bye 1 punto</b> concedido.
+      Se aplica al emparejar esa ronda: el jugador no se empareja y suma esos puntos.
+      La <b>retirada</b> lo saca del emparejamiento desde la ronda que elijas en adelante (sus rondas posteriores cuentan 0 puntos).
+      Las rondas ya emparejadas solo se muestran; para cambiarlas habría que deshacer la ronda.
+    </p>
+    <div class="row small muted">
+      <span class="badge">{{ entries|length }} jugadores</span>
+      <span class="badge gold">{{ n_byes }} con byes</span>
+      <span class="badge red">{{ n_retirados }} retirados</span>
+      <span>{{ cur }} de {{ total }} rondas emparejadas</span>
+    </div>
+  </div>
+</div>
+
+<form method="post" action="/admin/torneo/{{ t.id }}/incidencias">
+  <div class="card">
+    <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+      <div class="field" style="max-width:320px;margin:0;flex:1 1 220px">
+        <label for="q-i-cont-in">🔍 Buscar jugador</label>
+        <input type="search" id="q-i-cont-in" placeholder="Apellidos o nombre" autocomplete="off" data-filtra="#tabla-incid" data-contador="q-i-cont">
+      </div>
+      <span id="q-i-cont" class="small muted"></span>
+    </div>
+    <div class="table-wrap">
+      <table class="compact" id="tabla-incid">
+        <thead>
+          <tr>
+            <th>Jugador</th>
+            {% for r in range(1, total + 1) %}
+            <th class="center" style="min-width:78px">R{{ r }}{% if r <= cur %} ✓{% endif %}</th>
+            {% endfor %}
+            <th>Retirada</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for row in rows %}
+          <tr data-buscar="{{ row.entry.name }} {{ row.entry.club }}" {% if row.wd %}style="opacity:.72"{% endif %}>
+            <td>
+              <b>{{ row.entry.name }}</b>{% if row.entry.title %} <span class="badge gold">{{ row.entry.title }}</span>{% endif %}
+              <div class="small muted">Nº {{ row.entry.tpn }}{% if row.wd %} · <span class="badge red">Retirado desde r.{{ row.wd }}</span>{% endif %}</div>
+            </td>
+            {% for celda in row.celdas %}
+              <td class="center">
+                {% if celda.tipo == 'hecho' %}
+                  <span class="badge {{ 'blue' if celda.texto in ['½','PAB','descansa','1'] else ('red' if celda.texto in ['0','0-1','0-1F'] else '') }}">{{ celda.texto }}</span>
+                {% elif celda.tipo == 'retirado' %}
+                  <span class="small muted">—</span>
+                {% else %}
+                  <select name="b_{{ row.entry.id }}_{{ loop.index }}" style="width:auto;padding:4px 6px;font-size:.8rem">
+                    {% for val, lab in bye_opciones %}
+                    <option value="{{ val }}" {% if celda.valor == val %}selected{% endif %}>{{ lab }}</option>
+                    {% endfor %}
+                  </select>
+                {% endif %}
+              </td>
+            {% endfor %}
+            <td>
+              <select name="w_{{ row.entry.id }}" style="width:auto;padding:4px 6px;font-size:.82rem">
+                <option value="0" {% if not row.wd %}selected{% endif %}>Activo (no retirado)</option>
+                {% for r in row.wd_opts if r > 0 %}
+                <option value="{{ r }}" {% if row.wd == r %}selected{% endif %}>Retirado desde ronda {{ r }}</option>
+                {% endfor %}
+              </select>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn primary" type="submit">Guardar byes y retiradas</button>
+      <span class="muted small">Leyenda: ½ = medio punto · 0 = no juega · 1 = punto concedido · PAB = descanso automático (impar) · descansa = liga · ✓ = ronda ya emparejada.</span>
+    </div>
+  </div>
+</form>
+
+<div class="row">
+  <a class="btn" href="/admin/torneo/{{ t.id }}">← Volver al torneo</a>
+  <a class="btn" href="/admin/torneo/{{ t.id }}/jugadores">Jugadores</a>
+</div>
+{% endblock %}

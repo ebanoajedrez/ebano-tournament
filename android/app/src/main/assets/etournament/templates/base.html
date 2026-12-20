@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ app_name or 'ÉbanoTournament' }}{% endblock %}</title>
+  <script>
+    /* aplica el aspecto guardado antes de pintar (sin parpadeo) */
+    (function () {
+      try {
+        var m = localStorage.getItem('et_modo') || 'claro';
+        var c = localStorage.getItem('et_color') || 'verde';
+        document.documentElement.setAttribute('data-modo', m);
+        document.documentElement.setAttribute('data-color', c);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="icon" type="image/png" href="/static/icono.png?v={{ version_app }}">
+  <link rel="stylesheet" href="/static/app.css?v={{ version_app }}">
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+{% set es_publico = request.url.path.startswith('/p/') %}
+{% set hay_t = (t is defined and t) %}
+{% if es_publico %}
+<header class="top">
+  <a class="brand" href="/p/{{ t.token }}"><img class="brand-logo" src="/static/icono.png?v={{ version_app }}" alt=""><span>{{ app_name or 'ÉbanoTournament' }}</span></a>
+  <nav class="topnav">{% block nav %}{% endblock %}</nav>
+  <div class="theme-tools">
+    <select id="color-sel" aria-label="Color de la aplicación" title="Color de la aplicación">
+      <option value="verde">Verde</option>
+      <option value="azul">Azul</option>
+      <option value="vino">Vino</option>
+      <option value="grafito">Grafito</option>
+    </select>
+    <button type="button" id="modo-btn" title="Modo claro / oscuro" aria-label="Cambiar modo claro u oscuro">☀️</button>
+  </div>
+</header>
+{% else %}
+<div class="chrome">
+  <div class="menubar">
+    <a class="brand" href="/admin"><img class="brand-logo" src="/static/icono.png?v={{ version_app }}" alt=""><span>{{ app_name or 'ÉbanoTournament' }}</span></a>
+    <div class="menus">
+      <div class="menu">
+        <button type="button" class="menu-btn">Archivo</button>
+        <div class="menu-drop">
+          <a href="/admin">Torneos</a>
+          <a href="/admin/nuevo">Nuevo torneo</a>
+          {% if hay_t %}
+          <div class="sep"></div>
+          <a href="/admin/torneo/{{ t.id }}/trf">Descargar TRF del torneo</a>
+          {% endif %}
+          <div class="sep"></div>
+          <a href="#" data-post="/api/salir" data-confirm="¿Cerrar ÉbanoTournament?">Cerrar aplicación</a>
+        </div>
+      </div>
+      {% if hay_t %}
+      {% set est = estado_torneo(t) %}
+      <div class="menu">
+        <button type="button" class="menu-btn">Torneo</button>
+        <div class="menu-drop">
+          <a href="/admin/torneo/{{ t.id }}">Panel del torneo</a>
+          <a href="/admin/torneo/{{ t.id }}/jugadores">Jugadores</a>
+          {% if est[0] == 'inscripcion' %}
+          <a href="#" data-post="/admin/torneo/{{ t.id }}/emparejar">Emparejar ronda 1</a>
+          {% elif est[0] == 'en_curso' and est[1] == (t.current_round or 0) %}
+          <a href="/admin/torneo/{{ t.id }}/ronda/{{ t.current_round }}">Resultados de la ronda {{ t.current_round }}</a>
+          {% elif est[0] == 'en_curso' and est[1] %}
+          <a href="#" data-post="/admin/torneo/{{ t.id }}/emparejar">Emparejar ronda {{ est[1] }}</a>
+          {% endif %}
+          <div class="sep"></div>
+          <a href="/admin/torneo/{{ t.id }}/clasificacion">Clasificación</a>
+          <a href="/admin/torneo/{{ t.id }}/incidencias">Byes y retiradas</a>
+          <a href="/admin/torneo/{{ t.id }}/categorias">Categorías</a>
+          <a href="/admin/torneo/{{ t.id }}/publicar">QR y enlace público</a>
+          <a href="/admin/torneo/{{ t.id }}/editar">Editar torneo</a>
+        </div>
+      </div>
+      {% endif %}
+      <div class="menu">
+        <button type="button" class="menu-btn">Ver</button>
+        <div class="menu-drop">
+          <a href="#" id="menu-modo">Cambiar modo claro / oscuro</a>
+          <div class="menu-colores">
+            <span class="muted small">Color:</span>
+            <button type="button" data-color-item="verde">Verde</button>
+            <button type="button" data-color-item="azul">Azul</button>
+            <button type="button" data-color-item="vino">Vino</button>
+            <button type="button" data-color-item="grafito">Grafito</button>
+          </div>
+          <div class="sep"></div>
+          <a href="#" id="menu-pantalla">Pantalla completa</a>
+          <a href="#" id="menu-recargar">Recargar</a>
+        </div>
+      </div>
+      <div class="menu">
+        <button type="button" class="menu-btn">Ayuda</button>
+        <div class="menu-drop">
+          <a href="/ayuda">Guía rápida</a>
+          <a href="/ayuda#acerca">Acerca de ÉbanoTournament</a>
+        </div>
+      </div>
+    </div>
+    <div class="theme-tools">
+      <select id="color-sel" aria-label="Color de la aplicación" title="Color de la aplicación">
+        <option value="verde">Verde</option>
+        <option value="azul">Azul</option>
+        <option value="vino">Vino</option>
+        <option value="grafito">Grafito</option>
+      </select>
+      <button type="button" id="modo-btn" title="Modo claro / oscuro" aria-label="Cambiar modo claro u oscuro">☀️</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <a class="tb-btn {{ 'active' if request.url.path == '/admin' else '' }}" href="/admin" title="Lista de torneos">🏠 <span>Torneos</span></a>
+    <a class="tb-btn {{ 'active' if request.url.path == '/admin/nuevo' else '' }}" href="/admin/nuevo" title="Crear un torneo">➕ <span>Nuevo</span></a>
+    {% if hay_t %}
+    {% set est = estado_torneo(t) %}
+    <span class="tb-sep"></span>
+    <a class="tb-btn {{ 'active' if request.url.path == '/admin/torneo/' ~ t.id else '' }}" href="/admin/torneo/{{ t.id }}" title="Panel del torneo">📋 <span>Panel</span></a>
+    <a class="tb-btn {{ 'active' if request.url.path.endswith('/jugadores') else '' }}" href="/admin/torneo/{{ t.id }}/jugadores" title="Jugadores inscritos">👥 <span>Jugadores</span></a>
+    {% if est[0] == 'inscripcion' %}
+    <a class="tb-btn gold" href="#" data-post="/admin/torneo/{{ t.id }}/emparejar" title="Emparejar la ronda 1">⚔️ <span>Emparejar ronda 1</span></a>
+    {% elif est[0] == 'en_curso' and est[1] == (t.current_round or 0) %}
+    <a class="tb-btn gold {{ 'active' if request.url.path.endswith('/ronda/' ~ t.current_round) else '' }}" href="/admin/torneo/{{ t.id }}/ronda/{{ t.current_round }}" title="Introducir resultados">✏️ <span>Resultados ronda {{ t.current_round }}</span></a>
+    {% elif est[0] == 'en_curso' and est[1] %}
+    <a class="tb-btn gold" href="#" data-post="/admin/torneo/{{ t.id }}/emparejar" title="Emparejar la siguiente ronda">⚔️ <span>Emparejar ronda {{ est[1] }}</span></a>
+    {% endif %}
+    <a class="tb-btn {{ 'active' if request.url.path.endswith('/clasificacion') else '' }}" href="/admin/torneo/{{ t.id }}/clasificacion" title="Clasificación y desempates">🏆 <span>Clasificación</span></a>
+    <a class="tb-btn {{ 'active' if request.url.path.endswith('/incidencias') else '' }}" href="/admin/torneo/{{ t.id }}/incidencias" title="Byes, ausencias y retiradas">🚫 <span>Byes</span></a>
+    <a class="tb-btn {{ 'active' if request.url.path.endswith('/publicar') else '' }}" href="/admin/torneo/{{ t.id }}/publicar" title="QR y enlace público">📱 <span>QR / Enlace</span></a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+<main class="wrap {{ 'wrap-pub' if es_publico else 'wrap-admin' }}">
+  {% if flash and (flash.err or flash.ok) %}
+    {% if flash.err %}<div class="flash err">{{ flash.err }}</div>{% endif %}
+    {% if flash.ok %}<div class="flash ok">{{ flash.ok }}</div>{% endif %}
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+{% if not es_publico %}
+<footer class="statusbar">
+  <span id="sb-izq">{% if hay_t %}{{ t.name }} · Ronda {{ t.current_round or 0 }} de {{ t.rounds or '—' }}{% else %}ÉbanoTournament {{ version_app }}{% endif %}</span>
+  <span class="sb-der">
+    <span id="sb-modo" class="sb-item">Aplicación</span>
+    <span class="sb-item">Local: http://127.0.0.1:{{ puerto() }}/admin</span>
+    <span class="sb-item"><span class="sb-dot {{ 'on' if enlace_publico() else '' }}"></span> Enlace público: {{ 'activo' if enlace_publico() else 'cerrado' }}</span>
+  </span>
+</footer>
+{% endif %}
+<script src="/static/app.js?v={{ version_app }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
