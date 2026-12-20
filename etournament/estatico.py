@@ -113,15 +113,57 @@ def _api(method: str, path: str, headers: dict, data: dict | None = None):
         raise RuntimeError(f"Sin conexión con GitHub: {e.reason}") from None
 
 
-def publicar_github(files: dict[str, bytes], repo: str, gh_token: str, token: str, branch: str | None = None) -> str:
-    """Sube los ficheros a docs/<token>/ del repositorio y activa GitHub Pages si hace falta."""
-    headers = {
-        "Authorization": f"Bearer {gh_token}",
+def _cabeceras(gh_token: str) -> dict:
+    tok = (gh_token or "").strip()
+    esquema = "token" if tok.startswith("ghp_") else "Bearer"
+    return {
+        "Authorization": f"{esquema} {tok}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "EbanoTournament",
     }
-    info = _api("GET", f"/repos/{repo}", headers)
+
+
+def _asegurar_repo(repo: str, headers: dict) -> dict:
+    """Devuelve la info del repositorio; si no existe y es del usuario del token, lo crea."""
+    try:
+        return _api("GET", f"/repos/{repo}", headers)
+    except RuntimeError as e:
+        msg = str(e)
+        if "401" in msg:
+            raise RuntimeError("El token de GitHub no es válido o ha caducado. Genera uno nuevo.") from None
+        if "404" not in msg:
+            raise
+        owner, nombre = repo.split("/", 1)
+        try:
+            login = str(_api("GET", "/user", headers).get("login") or "")
+        except RuntimeError:
+            login = ""
+        if login and login.lower() == owner.lower():
+            try:
+                _api("POST", "/user/repos", headers, {
+                    "name": nombre, "private": False, "auto_init": True,
+                    "description": "Torneos publicados por ÉbanoTournament",
+                })
+            except RuntimeError as e2:
+                raise RuntimeError(f"No pude crear el repositorio {repo}: {e2}") from None
+            import time as _time
+            _time.sleep(2.0)
+            return _api("GET", f"/repos/{repo}", headers)
+        raise RuntimeError(
+            f"El repositorio {repo} no existe (o el token no tiene acceso). "
+            "Créalo público en github.com/new o corrige el nombre.") from None
+
+
+def publicar_github(files: dict[str, bytes], repo: str, gh_token: str, token: str, branch: str | None = None) -> str:
+    """Sube los ficheros a docs/<token>/ del repositorio y activa GitHub Pages si hace falta."""
+    headers = _cabeceras(gh_token)
+    repo = repo.strip().rstrip("/")
+    if repo.startswith("http"):
+        repo = repo.split("github.com/")[-1].strip("/")
+    if repo.endswith(".git"):
+        repo = repo[:-4]
+    info = _asegurar_repo(repo, headers)
     branch = branch or info.get("default_branch") or "main"
     for name, content in files.items():
         path = f"docs/{token}/{name}"

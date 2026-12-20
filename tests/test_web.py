@@ -536,3 +536,54 @@ def test_clasificaciones_por_categoria_activadas_y_acumulativas(client):
     assert 'value="sub-16"' in r.text and 'value="sub-18"' not in r.text
     r = client.get(f"/p/{token}")
     assert "Sub-16" in r.text and "Veteranos +65" not in r.text
+
+
+def test_publicar_github_crea_repo_si_falta(monkeypatch):
+    from etournament import estatico
+
+    llamadas = []
+
+    def fake_api(method, path, headers, data=None):
+        llamadas.append((method, path))
+        if method == "GET" and path == "/repos/ebanoajedrez/torneos":
+            if not any(m == "POST" and p == "/user/repos" for m, p in llamadas):
+                raise RuntimeError("GitHub (404): Not Found")
+            return {"default_branch": "main"}
+        if method == "GET" and path == "/user":
+            return {"login": "ebanoajedrez"}
+        if method == "POST" and path == "/user/repos":
+            return {"full_name": "ebanoajedrez/torneos"}
+        if method == "GET" and "/contents/" in path:
+            raise RuntimeError("GitHub (404): Not Found")
+        if path.endswith("/pages"):
+            if method == "GET":
+                raise RuntimeError("GitHub (404): Not Found")
+            return {}
+        return {}
+
+    monkeypatch.setattr(estatico, "_api", fake_api)
+    monkeypatch.setattr("time.sleep", lambda *_: None)
+    url = estatico.publicar_github({"index.html": b"<html>"}, "ebanoajedrez/torneos", "ghp_" + "x" * 36, "abc")
+    assert url == "https://ebanoajedrez.github.io/torneos/abc/"
+    assert ("POST", "/user/repos") in llamadas
+    assert any(m == "PUT" and "/contents/docs/abc/index.html" in p for m, p in llamadas)
+    assert ("POST", "/repos/ebanoajedrez/torneos/pages") in llamadas
+    # cabecera clásica con esquema token
+    assert estatico._cabeceras("ghp_123")["Authorization"].startswith("token ")
+
+
+def test_publicar_github_repo_ajeno_da_mensaje_claro(monkeypatch):
+    import pytest as _pytest
+    from etournament import estatico
+
+    def fake_api(method, path, headers, data=None):
+        if method == "GET" and path == "/repos/otro/su-repo":
+            raise RuntimeError("GitHub (404): Not Found")
+        if method == "GET" and path == "/user":
+            return {"login": "ebanoajedrez"}
+        return {}
+
+    monkeypatch.setattr(estatico, "_api", fake_api)
+    with _pytest.raises(RuntimeError) as err:
+        estatico.publicar_github({"index.html": b"x"}, "otro/su-repo", "ghp_" + "x" * 36, "abc")
+    assert "no existe" in str(err.value) and "github.com/new" in str(err.value)
