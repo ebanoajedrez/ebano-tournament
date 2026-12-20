@@ -43,9 +43,14 @@ class MainActivity : Activity() {
         Thread {
             try {
                 val res = File(filesDir, "res")
-                if (!File(res, "templates").exists()) {
+                val marca = File(res, ".version")
+                val version = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
+                if (!File(res, "templates").exists() || !marca.exists() || marca.readText() != version) {
+                    // primera vez o app actualizada: refrescar plantillas y estáticos
+                    res.deleteRecursively()
                     copiar("etournament/templates", File(res, "templates"))
                     copiar("etournament/static", File(res, "static"))
+                    marca.writeText(version)
                 }
                 val datos = File(filesDir, "datos")
                 if (!datos.exists()) datos.mkdirs()

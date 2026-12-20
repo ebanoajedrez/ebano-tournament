@@ -438,6 +438,13 @@ def test_exportar_estatico_y_url_permanente(client):
         hilo.join(timeout=5)
     assert {"index.html", "clasificacion.html", "proximas.html", "jugadores.html", "cuadro.html",
             "ronda-1.html", "estilo.css", "icono.png", "bandera-fide.svg"}.issubset(files.keys())
+    # una página de clasificación por categoría activada y enlaces «Ver completa» a ella
+    cat_pages = [k for k in files if k.startswith("clasificacion-") and k != "clasificacion.html"]
+    assert cat_pages, sorted(files)
+    assert "clasificacion-" in files["clasificacion.html"].decode("utf-8")
+    assert "Jugadores inscritos" in files["index.html"].decode("utf-8")
+    assert "Clasificación por categorías" not in files["index.html"].decode("utf-8")
+    assert "Clasificación por categorías" in files["clasificacion.html"].decode("utf-8")
     jug_html = files["jugadores.html"].decode("utf-8")
     assert 'src="bandera-fide.svg' in jug_html and '/static/bandera-fide.svg' not in jug_html
     assert files["bandera-fide.svg"].lstrip().startswith(b"<?xml")  # SVG original de la FIDE

@@ -132,11 +132,22 @@ _JS_TEMA = r"""<script>
 </script>"""
 
 
+def slug_file(slug: str) -> str:
+    """Nombre de fichero seguro para una categoría (cat:0 → cat_0)."""
+    return re.sub(r"[^A-Za-z0-9_-]", "_", slug or "")
+
+
 def _reescribir(html: str, token: str, cuando: str, version: str = "") -> str:
     """Convierte los enlaces /p/<token>/... en ficheros relativos para la copia estática."""
     tk = re.escape(token)
     html = re.sub(rf'href="/p/{tk}/ronda/(\d+)"', r'href="ronda-\1.html"', html)
     html = re.sub(rf'href="/p/{tk}/jugador/(\d+)"', r'href="jugador-\1.html"', html)
+    # clasificación de una categoría → clasificacion-<slug>.html (slug saneado)
+    def _map_cat(m):
+        s = m.group(1)
+        return 'href="clasificacion.html"' if s in ("todos", "") else 'href="clasificacion-' + slug_file(s) + '.html"'
+
+    html = re.sub(rf'href="/p/{tk}/clasificacion\?cat=([^"&]+)(?:&amp;hasta=(\d+))?"', _map_cat, html)
     for suf, fn in (("/clasificacion", "clasificacion.html"), ("/proximas", "proximas.html"),
                     ("/jugadores", "jugadores.html"), ("/cuadro", "cuadro.html")):
         html = html.replace(f'href="/p/{token}{suf}', f'href="{fn}')
@@ -176,6 +187,14 @@ def exportar_estatico(t: dict, entries: list[dict], base_url: str) -> dict[str, 
         pages[f"ronda-{n}.html"] = f"/ronda/{n}"
     for e in entries:
         pages[f"jugador-{e['id']}.html"] = f"/jugador/{e['id']}"
+    # una página de clasificación por cada categoría activada (enlaces «Ver completa» de los podios)
+    from . import categories
+    from urllib.parse import quote
+
+    for f in categories.filters_all(categories.load_custom(t.get("id")), categories.load_enabled(t.get("id"))):
+        if f["slug"] == "absoluto":
+            continue
+        pages[f"clasificacion-{slug_file(f['slug'])}.html"] = f"/clasificacion?cat={quote(f['slug'], safe=':')}"
     ahora = datetime.now()
     cuando = ahora.strftime("%d/%m/%Y %H:%M")
     version = ahora.strftime("%Y%m%d%H%M")
