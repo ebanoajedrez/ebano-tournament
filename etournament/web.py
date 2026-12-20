@@ -54,7 +54,7 @@ async def _html_sin_cache(request: Request, call_next):
 
 SERVER_PORT = 8080
 
-VALID_RESULTS = ["", "1-0", "1/2-1/2", "0-1", "1-0F", "0-1F", "0-0"]
+VALID_RESULTS = ["", "1-0", "0-1", "1/2-1/2", "1-0F", "0-1F", "0-0"]
 RESULT_LABELS = {
     "1-0": "1-0", "0-1": "0-1", "1/2-1/2": "½-½",
     "1-0F": "+ −", "0-1F": "− +", "0-0": "− −",   # incomparecencia: + se lleva el punto, − el que no comparece

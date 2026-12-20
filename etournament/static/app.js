@@ -301,7 +301,7 @@
 
   // ---------- Ronda: teclas rápidas 1-6 (resultado + salta a la siguiente mesa) ----------
   (function () {
-    var TECLAS = {"1": "1-0", "2": "1/2-1/2", "3": "0-1", "4": "1-0F", "5": "0-1F", "6": "0-0"};
+    var TECLAS = {"1": "1-0", "2": "0-1", "3": "1/2-1/2", "4": "1-0F", "5": "0-1F", "6": "0-0"};
     var sels = Array.prototype.slice.call(document.querySelectorAll('select[name^="res_"]'));
     if (!sels.length) return;
     function irA(sel) {

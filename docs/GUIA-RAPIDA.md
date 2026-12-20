@@ -143,7 +143,7 @@ la tabla de cada ronda lleva columnas **Pts** junto a Blancas y Negras. En la ro
 
 ## 2 quindecies. Teclas rápidas para pasar resultados y revisión de ausentes
 - En la pantalla de la ronda (administración) hay un desplegable **⌨ Teclas rápidas** con los atajos:
-  `1` → 1-0 (ganan blancas) · `2` → ½-½ (tablas) · `3` → 0-1 (ganan negras) · `4` → + − (incomparecencia negras)
+  `1` → 1-0 (ganan blancas) · `2` → 0-1 (ganan negras) · `3` → ½-½ (tablas) · `4` → + − (incomparecencia negras)
   · `5` → − + (incomparecencia blancas) · `6` → − − (doble incomparecencia). Al pulsar la tecla se rellena el
   desplegable de esa mesa y el cursor **salta solo a la siguiente mesa**; al acabar, Guardar resultados. El cursor
   se coloca en la primera mesa sin resultado y las opciones del desplegable llevan su número de tecla delante.

@@ -943,7 +943,8 @@ def test_teclas_rapidas_y_revisar_no_comparecidos(client):
     assert "1 · 1-0" not in ronda  # sin número de tecla delante en las opciones
     assert ">1-0</option>" in ronda and ">− −</option>" in ronda and 'value="0-0"' in ronda
     js = client.get("/static/app.js").text
-    assert "TECLAS" in js and '"4": "1-0F"' in js and '"6": "0-0"' in js
+    assert "TECLAS" in js and '"1": "1-0"' in js and '"2": "0-1"' in js and '"3": "1/2-1/2"' in js
+    assert '"4": "1-0F"' in js and '"5": "0-1F"' in js and '"6": "0-0"' in js
     # resultados: mesa 1 normal, mesa 2 doble incomparecencia
     data = {f"res_{rows1[0]['id']}": "1-0", f"res_{rows1[1]['id']}": "0-0"}
     client.post(f"/admin/torneo/{tid}/ronda/1/resultados", data=data)
