@@ -46,7 +46,8 @@ Opciones: `--port 9000`, `--navegador`, `--no-browser`, `--host 127.0.0.1`.
   ronda actual y anteriores, próxima ronda, jugadores inscritos, ficha de jugador
   (rivales, colores, próxima partida) y cuadro cruzado. Pensado para móvil.
 - **Enlace público** opcional con túnel Cloudflare (se descarga `cloudflared` la primera vez).
-- **Aspecto**: modo claro/oscuro y 4 colores (Verde, Azul, Vino, Grafito) desde la cabecera; se recuerda en el navegador.
+- **Aspecto y ventana**: barra de menú (Archivo/Torneo/Ver/Ayuda), barra de herramientas y barra de estado;
+  contenido a todo el ancho; modo claro/oscuro y 4 colores (Verde, Azul, Vino, Grafito); guía rápida en /ayuda.
 - **Aplicación instalable**: ejecutable de Windows (instalador Inno Setup + ZIP portable) y Linux (tar.gz + acceso en el menú).
 - **TRF** descargable para FIDE/FEDA.
 

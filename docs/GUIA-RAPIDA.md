@@ -1,5 +1,12 @@
 # Guía rápida del árbitro
 
+## La ventana
+La aplicación tiene barra de menú (**Archivo**: torneos, nuevo, TRF, cerrar aplicación · **Torneo**: panel,
+jugadores, emparejar/resultados, clasificación, byes, QR, editar · **Ver**: modo claro/oscuro, color,
+pantalla completa, recargar · **Ayuda**: guía rápida y acerca de), barra de herramientas con los botones
+principales y barra de estado abajo (torneo y ronda, enlace local y si el enlace público está activo).
+El contenido ocupa todo el ancho de la ventana.
+
 ## 1. Crear el torneo
 *Administración → + Nuevo torneo*. El asistente pide:
 - **Nombre** y **tipo**: *Suizo* (emparejamiento FIDE holandés) o *Liga* (todos contra todos).
