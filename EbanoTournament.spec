@@ -15,7 +15,10 @@ try:
     # porque usa Edge WebView2 del sistema y es ligero. Forzar en Linux: EBANO_WEBVIEW=1
     usar_webview = sys.platform.startswith("win") or __import__("os").environ.get("EBANO_WEBVIEW") == "1"
     if usar_webview and _ilu.find_spec("webview") is not None:
-        webview_hidden = collect_submodules("webview")
+        webview_hidden = collect_submodules("webview") + [
+            "clr", "webview.platforms.edgechromium", "webview.platforms.winforms",
+            "pywebview", "pythonnet",
+        ]
         webview_datas = collect_data_files("webview")
         excluir = []
     else:
