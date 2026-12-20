@@ -95,6 +95,11 @@ no ha jugado sí se puede eliminar, y los dorsales se compactan sin huecos para 
   (formulario, web del club…; se añade https:// si falta y aparece en la portada pública, en la lista de inscritos
   y en el panel del torneo).
 
+## 2 nonies. Elo y año de nacimiento
+Si al importar un fichero (o pegar filas) un **año de nacimiento** acaba en un campo de Elo (columnas cambiadas:
+Elo 0, rápido 0 y blitz con un año), la app lo detecta, lo devuelve a «Año de nacimiento» y deja ese Elo en 0.
+Sin Elo se muestra «—» (sin puntos), nunca «0». Un Elo real de cuatro cifras no se toca si ya hay año.
+
 ## 3. Emparejar y pasar resultados
 - *Emparejar ronda N* (botón dorado). El suizo usa bbpPairings (holandés FIDE 2026); la liga genera su calendario Berger con colores equilibrados.
 - En la ronda: introducir resultados (1-0, 0-1, ½-½, 1-0/0-1 por incomparecencia) y **Guardar resultados**.

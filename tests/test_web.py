@@ -781,3 +781,25 @@ def test_lupa_buscar_jugador_en_las_listas(client):
         assert 'id="q-jug"' in html and "🔍" in html, url
         assert 'data-buscar="PEREZ, Ana' in html and 'data-buscar="GOMEZ, Luis' in html, url
     assert "data-filtra" in client.get("/static/app.js").text
+
+
+def test_anio_en_campo_elo_se_corrige(client):
+    tid = _crear_torneo(client, "suizo", "3")
+    # fichero con las columnas cambiadas: el año de nacimiento venía en elo_blitz
+    csv_txt = "nombre;elo;elo_rapido;elo_blitz;anio_nacimiento\nNINO, Uno;0;0;2014;\nADULTO, Dos;1850;0;0;1980\n"
+    client.post(f"/admin/torneo/{tid}/jugadores/importar",
+                files={"archivo": ("j.csv", csv_txt.encode(), "text/csv")})
+    es = {e["name"]: e for e in db.list_entries(tid)}
+    assert es["NINO, Uno"]["birth_year"] == 2014
+    assert es["NINO, Uno"]["rating_blitz"] == 0 and es["NINO, Uno"]["rating"] == 0
+    assert es["ADULTO, Dos"]["rating"] == 1850 and es["ADULTO, Dos"]["birth_year"] == 1980
+    # sin Elo se muestra «—», no 0
+    html = client.get(f"/admin/torneo/{tid}/jugadores").text
+    i = html.index("NINO, Uno")
+    fila = html[i:html.index("</tr>", i)]
+    assert "—" in fila and "<td class=\"num\">0</td>" not in fila
+    # un Elo real de 4 cifras no se confunde con un año si ya hay año de nacimiento
+    db.update_entry(es["ADULTO, Dos"]["id"], birth_year=1985)
+    db.update_entry(es["ADULTO, Dos"]["id"], rating=2005)
+    e = db.get_entry(es["ADULTO, Dos"]["id"])
+    assert e["rating"] == 2005 and e["birth_year"] == 1985

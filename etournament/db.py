@@ -260,6 +260,30 @@ def get_entry(eid: int) -> dict | None:
         return d
 
 
+def _arreglar_anio_en_elos(f: dict) -> dict:
+    """Si un año de nacimiento acabó en un campo de Elo (ficheros/pegados con columnas cambiadas),
+    se devuelve a birth_year y ese Elo queda en 0. Sólo cuando el resto de Elos está a 0."""
+    from datetime import date
+
+    try:
+        by = int(f.get("birth_year") or 0)
+        r = int(f.get("rating") or 0)
+        rr = int(f.get("rating_rapid") or 0)
+        rb = int(f.get("rating_blitz") or 0)
+    except (TypeError, ValueError):
+        return f
+    if by or r:
+        return f
+    maxy = date.today().year + 1
+    for campo, otro in (("rating_blitz", rr), ("rating_rapid", rb)):
+        val = int(f.get(campo) or 0)
+        if 1900 <= val <= maxy and int(f.get(otro) or 0) == 0:
+            f["birth_year"] = val
+            f[campo] = 0
+            break
+    return f
+
+
 def add_entry(tid: int, data: dict) -> int:
     fields = {
         "tournament_id": tid,
@@ -277,6 +301,7 @@ def add_entry(tid: int, data: dict) -> int:
         "checked_in": 0 if str(data.get("checked_in", "1")) in ("0", "false", "False") else 1,
         "byes": json.dumps({}),
     }
+    _arreglar_anio_en_elos(fields)
     cols = ", ".join(fields)
     marks = ", ".join("?" for _ in fields)
     with connect() as conn:
@@ -289,6 +314,16 @@ def update_entry(eid: int, **fields) -> None:
         return
     if "byes" in fields and not isinstance(fields["byes"], str):
         fields["byes"] = json.dumps(fields["byes"])
+    if any(k in fields for k in ("rating", "rating_rapid", "rating_blitz", "birth_year")):
+        actual = get_entry(eid) or {}
+        mezcla = {k: fields.get(k, actual.get(k, 0)) for k in
+                  ("rating", "rating_rapid", "rating_blitz", "birth_year")}
+        antes = dict(mezcla)
+        _arreglar_anio_en_elos(mezcla)
+        if mezcla != antes:
+            for k in ("rating_rapid", "rating_blitz", "birth_year"):
+                if mezcla[k] != antes[k]:
+                    fields[k] = mezcla[k]
     sets = ", ".join(f"{k}=?" for k in fields)
     with connect() as conn:
         conn.execute(f"UPDATE entries SET {sets} WHERE id=?", (*fields.values(), eid))
