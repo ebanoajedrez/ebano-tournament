@@ -56,7 +56,8 @@ SERVER_PORT = 8080
 
 VALID_RESULTS = ["", "1-0", "0-1", "1/2-1/2", "1-0F", "0-1F"]
 RESULT_LABELS = {
-    "1-0": "1-0", "0-1": "0-1", "1/2-1/2": "½-½", "1-0F": "1-0 (incomp.)", "0-1F": "0-1 (incomp.)",
+    "1-0": "1-0", "0-1": "0-1", "1/2-1/2": "½-½",
+    "1-0F": "1−", "0-1F": "−1", "0-0": "− −",   # incomparecencia: − es el que no comparece
 }
 BYE_LABELS = {"PAB": "Descanso (1 punto)", "LBYE": "Descansa", "HALF": "Bye ½ punto",
               "ZERO": "Bye 0 puntos", "FULL": "Bye 1 punto (concedido)"}
@@ -128,6 +129,37 @@ def _url_limpia(raw: str) -> str:
     if " " in u or "." not in u:
         return ""
     return ("https://" + u)[:500]
+
+
+def _no_comparecidos(tid: int, t: dict) -> list[dict]:
+    """Jugadores que perdieron por incomparecencia en la última ronda emparejada y siguen activos.
+    Sirve para avisar antes de emparejar la siguiente ronda y preguntar si se retiran."""
+    cur = int(t.get("current_round") or 0)
+    if cur <= 0:
+        return []
+    entries = {e["id"]: e for e in db.list_entries(tid)}
+    out: list[dict] = []
+    vistos: set[int] = set()
+    for p in db.list_pairings(tid, cur):
+        if p.get("bye_type"):
+            continue
+        res = (p.get("result") or "").strip()
+        if res == "1-0F":
+            ids = [p.get("black_id")]
+        elif res == "0-1F":
+            ids = [p.get("white_id")]
+        elif res == "0-0":
+            ids = [p.get("white_id"), p.get("black_id")]
+        else:
+            ids = []
+        for eid in ids:
+            if eid is None:
+                continue
+            e = entries.get(eid)
+            if e and not e.get("withdrawn_round") and eid not in vistos:
+                vistos.add(eid)
+                out.append({"entry": e, "round": cur})
+    return out
 
 
 def _auto_publicar(tid: int) -> None:
@@ -295,6 +327,7 @@ def admin_torneo(request: Request, tid: int):
         "league_total": league.total_rounds(len(entries), bool(int(t.get("double_round") or 0))) if t["type"] == "liga" else 0,
         "n_byes": sum(1 for e in entries if e.get("byes_d")),
         "n_retirados": sum(1 for e in entries if e.get("withdrawn_round")),
+        "no_comparecidos": _no_comparecidos(tid, t),
     })
 
 
@@ -841,7 +874,12 @@ async def admin_resultados(request: Request, tid: int, n: int):
                 return _err(f"/admin/torneo/{tid}/ronda/{n}", "Resultado no válido.")
     _auto_publicar(tid)
     if db.round_complete(tid, n):
-        return _ok(f"/admin/torneo/{tid}", f"Ronda {n} cerrada. Clasificación actualizada.")
+        nc = _no_comparecidos(tid, db.get_tournament(tid) or t)
+        aviso = ""
+        if nc:
+            aviso = (" No comparecieron: " + ", ".join(x["entry"]["name"] for x in nc) +
+                     ". Revisa en el panel si se retiran antes de emparejar la siguiente ronda.")
+        return _ok(f"/admin/torneo/{tid}", f"Ronda {n} cerrada. Clasificación actualizada.{aviso}")
     return _ok(f"/admin/torneo/{tid}/ronda/{n}", "Resultados guardados (faltan partidas por cerrar).")
 
 
@@ -1185,7 +1223,7 @@ def pub_jugador(request: Request, token: str, eid: int):
                 "0" if rec["pts"].get(r, 0) <= float(t.get("points_loss", 0)) + 1e-9 else "½")
             color = "Blancas" if rec["color"].get(r) == "w" else "Negras"
         elif kind.startswith("forfeit"):
-            res_txt = "1 (incomp.)" if kind == "forfeit_win" else "0 (incomp.)"
+            res_txt = "1" if kind == "forfeit_win" else "−"
             color = "Blancas" if rec["color"].get(r) == "w" else "Negras"
         elif kind == "pab":
             res_txt, color = "PAB", "—"
@@ -1255,7 +1293,7 @@ def pub_cuadro(request: Request, token: str):
             elif kind.startswith("forfeit"):
                 opp_id = rec["opp"].get(r)
                 col = "B" if rec["color"].get(r) == "b" else "N"
-                res = "+" if kind == "forfeit_win" else "−"
+                res = "1" if kind == "forfeit_win" else "−"
                 cells.append({"txt": f"{col} {res}", "cls": "win" if kind == "forfeit_win" else "loss", "opp": opp_id})
             elif kind == "pab":
                 cells.append({"txt": "PAB", "cls": "draw", "opp": None})

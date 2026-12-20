@@ -209,7 +209,7 @@ def labels(entry: dict, season: int | None = None, custom: list[dict] | None = N
     a = age(entry, season)
     if a is not None:
         grupo = age_group(entry, season)
-        if grupo != "absoluto":  # «Absoluto» no se muestra: es el grupo de todos los que no tienen categoría específica
+        if grupo != "absoluto":
             out.append(age_group_label(entry, season))
         if a >= 65:
             out.append("Veterano +65")
@@ -217,12 +217,11 @@ def labels(entry: dict, season: int | None = None, custom: list[dict] | None = N
             out.append("Veterano +50")
     if entry.get("female"):
         out.append("Femenino")
-    r = entry.get("rating") or 0
-    if r <= 0:
-        out.append("Sin Elo")
     for rule in _custom_of(entry, custom):
         if rule_matches(entry, rule, season) and rule["label"] not in out:
             out.append(rule["label"])
+    if not out:  # sin ninguna categoría específica → «Absoluto»
+        out.append("Absoluto")
     return out
 
 

@@ -71,6 +71,32 @@
   {% endif %}
 </div>
 
+{% if no_comparecidos %}
+<div class="card" style="border-left:4px solid var(--danger)">
+  <h3 style="margin-top:0">No comparecieron en la ronda {{ no_comparecidos[0].round }}</h3>
+  <p class="small muted">Revisa si se retiran del torneo antes de emparejar la siguiente ronda: si se retiran, no se
+    les empareja más y sus rondas pendientes cuentan 0.</p>
+  <div class="table-wrap">
+    <table class="compact">
+      <tbody>
+      {% for nc in no_comparecidos %}
+        <tr>
+          <td><b>{{ nc.entry.name }}</b> <span class="small muted">Nº {{ nc.entry.tpn }}</span></td>
+          <td style="text-align:right;white-space:nowrap">
+            <form method="post" action="/admin/torneo/{{ t.id }}/jugador/{{ nc.entry.id }}" class="inline">
+              <input type="hidden" name="accion" value="retirar">
+              <button class="btn small danger" type="submit">Retirar del torneo</button>
+            </form>
+            <span class="small muted">o sigue emparejándose</span>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
 {% if last_round_rows %}
 <div class="card">
   <div class="row between">

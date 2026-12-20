@@ -30,7 +30,7 @@ def config() -> dict:
     return {
         "repo": db.get_setting("gh_repo"),
         "token": db.get_setting("gh_token"),
-        "auto": db.get_setting("gh_auto") == "1",
+        "auto": db.get_setting("gh_auto", "") != "0",  # activada salvo que se desmarque
     }
 
 
@@ -41,7 +41,7 @@ def url_permanente(repo: str, token: str) -> str:
     return f"https://{owner.strip().lower()}.github.io/{name.strip()}/{token}/"
 
 
-_JS_TEMA = """<script>
+_JS_TEMA = r"""<script>
 (function () {
   var root = document.documentElement;
   var sel = document.getElementById('color-sel');
@@ -146,12 +146,14 @@ def _reescribir(html: str, token: str, cuando: str, version: str = "") -> str:
     html = re.sub(r"/static/icono\.png(\?v=[^\"]*)?", f"icono.png{q}", html)
     html = re.sub(r"/static/bandera-fide\.svg(\?v=[^\"]*)?", f"bandera-fide.svg{q}", html)
     html = re.sub(r'<script src="/static/app\.js\?v=[^"]*"></script>', "", html)
-    html = html.replace("</head>", '<meta http-equiv="refresh" content="60"></head>', 1)
-    aviso = (
-        f'<div class="flash ok" style="margin:8px 22px 0">Copia pública · actualizada el {cuando}. '
-        "Se refresca sola cada minuto; los filtros por categoría solo funcionan en la versión en vivo.</div>"
-    )
-    html = re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + aviso, html, count=1)
+    html = html.replace("</head>", '<meta http-equiv="refresh" content="30"></head>', 1)
+    corto = ""
+    partes = cuando.split()
+    if len(partes) == 2:
+        corto = f"{partes[0][:5]} {partes[1][:5]}".strip()
+    marca = ('<span class="actualizado" style="font-size:.72rem;font-weight:400;opacity:.75;margin-left:10px">'
+             f"Actualizado a {corto}</span>")
+    html = re.sub(r'(<a class="brand"[^>]*>.*?</a>)', lambda m: m.group(1) + marca, html, count=1, flags=re.S)
     html = html.replace("</body>", _JS_TEMA + "\n</body>", 1)
     return html
 

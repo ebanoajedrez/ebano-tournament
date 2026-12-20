@@ -123,6 +123,19 @@ Sin Elo se muestra «—» (sin puntos), nunca «0». Un Elo real de cuatro cifr
   En la copia de GitHub Pages la lupa, las columnas, el orden y el tema funcionan igual (si un cambio tarda en
   verse, recarga con Ctrl+F5: GitHub Pages cachea el HTML unos minutos).
 
+## 2 terdecies. Incomparecencias, publicación al instante y categoría Absoluto
+- Una **incomparecencia** se muestra como **1−** o **−1** (el que no comparece es el «menos»; ya no se pone
+  «(incomp.)»): en la ronda, en el historial del jugador, en el cuadro y en el PDF. Al guardar los resultados,
+  si alguien perdió por incomparecencia, el panel del torneo muestra **«No comparecieron en la ronda N»** con un
+  botón **Retirar del torneo** (o dejarlo y sigue emparejándose) antes de emparejar la siguiente ronda.
+- **Publicación automática activada por defecto** en cuanto hay repositorio y token de GitHub: al guardar
+  resultados, emparejar, tocar jugadores/byes o editar el torneo se sube solo a GitHub Pages (se puede desmarcar
+  en QR / Publicar). En la copia pública, en vez del cartel grande, sale junto a «ÉbanoTournament»
+  **«Actualizado a DD/MM HH:MM»** en pequeño, y la página se refresca cada 30 s.
+- En la **Categoría**: el que no tenga ninguna categoría específica (ni sub-X, ni veterano, ni femenino ni propia)
+  sale como **Absoluto**; los demás solo con su(s) categoría(s). «Sin Elo» ya no se mezcla en la categoría
+  (el Elo vacío se sigue viendo como «—»).
+
 ## 3. Emparejar y pasar resultados
 - *Emparejar ronda N* (botón dorado). El suizo usa bbpPairings (holandés FIDE 2026); la liga genera su calendario Berger con colores equilibrados.
 - En la ronda: introducir resultados (1-0, 0-1, ½-½, 1-0/0-1 por incomparecencia) y **Guardar resultados**.

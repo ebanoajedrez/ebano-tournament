@@ -451,6 +451,7 @@ def test_exportar_estatico_y_url_permanente(client):
     # la copia estática lleva su propio script de tema (modo claro/oscuro y colores)
     assert "et_modo" in idx and "et_color" in idx and "modo-btn" in idx
     assert "et_cols_" in idx and "data-filtra" in idx  # columnas, orden y lupa también en estático
+    assert "Copia pública" not in idx and "Actualizado a" in idx  # aviso discreto junto a la marca
     assert any(n.startswith("jugador-") for n in files)
     assert estatico.url_permanente("ebanoajedrez/torneos", "abc123") == "https://ebanoajedrez.github.io/torneos/abc123/"
     # página de publicar con la sección del enlace permanente
@@ -836,15 +837,16 @@ def test_columnas_configurables_y_sin_absoluto(client):
     e = {x["name"]: x for x in db.list_entries(tid)}
     lbs_nina = categories.labels(e["NINA, Dos"], 2026)
     assert "Sub-14" in lbs_nina and "Femenino" in lbs_nina and "Absoluto" not in lbs_nina
-    assert "Absoluto" not in categories.labels(e["ADULTO, Uno"], 2026)
+    assert categories.labels(e["ADULTO, Uno"], 2026) == ["Absoluto"]  # sin categoría propia → Absoluto
     for url in (f"/admin/torneo/{tid}/jugadores", f"/p/{token}/jugadores"):
         html = client.get(url).text
-        assert "Absoluto" not in html, url
+        assert 'value="absoluto"' not in html, url  # no hay opción de filtro «Absoluto»
         assert 'data-configurable=' in html and 'data-col-toggle="elo"' in html and 'data-col-toggle="cat"' in html
         assert 'data-sort-click="year"' in html and 'data-col="cat"' in html
         assert 'data-col="elo" data-sort="1900"' in html
-    # el desplegable de clasificación ya no ofrece «Absoluto»
-    assert "Absoluto" not in client.get(f"/admin/torneo/{tid}/clasificacion").text
+    # el desplegable de clasificación ya no ofrece «Absoluto» (pero los que no tienen categoría lo muestran)
+    cl = client.get(f"/admin/torneo/{tid}/clasificacion").text
+    assert 'value="absoluto"' not in cl and "ADULTO, Uno" in cl
     # la copia estática también lleva las columnas configurables y el script de orden
     assert "data-configurable" in client.get("/static/app.js").text
 
@@ -871,3 +873,35 @@ def test_doble_clic_edita_ficha_y_lupa_en_mas_tablas(client):
     ronda = client.get(f"/p/{token}/ronda/1").text
     assert '<tr data-buscar="JUG' in ronda
     assert "clasificacion" in client.get("/static/app.js").text or "data-filtra" in client.get("/static/app.js").text
+
+
+def test_incomparecencia_menos_y_aviso_no_comparecidos(client):
+    from etournament import estatico
+
+    tid = _crear_torneo(client, "suizo", "2")
+    for i in range(4):
+        _add_player(client, tid, f"J{i+1}, Jugador", str(1900 - 100 * i))
+    client.post(f"/admin/torneo/{tid}/emparejar")
+    rows = [p for p in db.list_pairings(tid, 1) if not p["bye_type"]]
+    db.set_result(rows[0]["id"], "1-0")
+    db.set_result(rows[1]["id"], "1-0F")  # incomparecencia del negro
+    token = db.get_tournament(tid)["token"]
+    ausente = db.get_entry(rows[1]["black_id"])
+    r = client.get(f"/admin/torneo/{tid}/ronda/1")
+    assert "1−" in r.text and "(incomp.)" not in r.text
+    pub = client.get(f"/p/{token}/ronda/1").text
+    assert "1−" in pub and "incomp" not in pub
+    # aviso en el panel antes de emparejar la ronda 2
+    panel = client.get(f"/admin/torneo/{tid}").text
+    assert "No comparecieron en la ronda 1" in panel and ausente["name"] in panel
+    assert "Retirar del torneo" in panel
+    # al retirarlo desaparece el aviso y queda fuera desde la ronda 2
+    client.post(f"/admin/torneo/{tid}/jugador/{ausente['id']}", data={"accion": "retirar"})
+    assert db.get_entry(ausente["id"])["withdrawn_round"] == 2
+    assert "No comparecieron" not in client.get(f"/admin/torneo/{tid}").text
+    # publicado automáticamente por defecto en cuanto haya repo y token
+    db.set_setting("gh_repo", "x/y")
+    db.set_setting("gh_token", "t")
+    assert estatico.config()["auto"] is True
+    db.set_setting("gh_auto", "0")
+    assert estatico.config()["auto"] is False
