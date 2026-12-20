@@ -22,7 +22,8 @@ from starlette.concurrency import run_in_threadpool
 from . import APP_NAME, __version__, categories, db, estatico, fide, flags, league, publish, ratings, swiss, tiebreaks, trf
 from . import pdf as pdfdoc
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = (Path(os.environ["EBANO_RES"]) if os.environ.get("EBANO_RES")
+            else Path(__file__).resolve().parent)
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 templates.env.globals["rhythm_label"] = ratings.label
 templates.env.globals["elo_label"] = ratings.elo_label
