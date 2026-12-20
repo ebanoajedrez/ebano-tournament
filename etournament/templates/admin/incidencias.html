@@ -26,8 +26,15 @@
 
 <form method="post" action="/admin/torneo/{{ t.id }}/incidencias">
   <div class="card">
+    <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+      <div class="field" style="max-width:320px;margin:0;flex:1 1 220px">
+        <label for="q-i-cont-in">🔍 Buscar jugador</label>
+        <input type="search" id="q-i-cont-in" placeholder="Apellidos o nombre" autocomplete="off" data-filtra="#tabla-incid" data-contador="q-i-cont">
+      </div>
+      <span id="q-i-cont" class="small muted"></span>
+    </div>
     <div class="table-wrap">
-      <table class="compact">
+      <table class="compact" id="tabla-incid">
         <thead>
           <tr>
             <th>Jugador</th>
@@ -39,7 +46,7 @@
         </thead>
         <tbody>
         {% for row in rows %}
-          <tr {% if row.wd %}style="opacity:.72"{% endif %}>
+          <tr data-buscar="{{ row.entry.name }} {{ row.entry.club }}" {% if row.wd %}style="opacity:.72"{% endif %}>
             <td>
               <b>{{ row.entry.name }}</b>{% if row.entry.title %} <span class="badge gold">{{ row.entry.title }}</span>{% endif %}
               <div class="small muted">Nº {{ row.entry.tpn }}{% if row.wd %} · <span class="badge red">Retirado desde r.{{ row.wd }}</span>{% endif %}</div>

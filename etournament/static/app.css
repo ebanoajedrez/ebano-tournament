@@ -172,6 +172,10 @@ a:hover { text-decoration: underline; }
 .brand { color: var(--on-dark); font-weight: 700; letter-spacing: .2px; font-size: 1.05rem; display: flex; gap: 8px; align-items: center; }
 .brand:hover { text-decoration: none; opacity: .9; }
 .brand-logo { width: 22px; height: 22px; border-radius: 5px; display: block; flex: 0 0 22px; }
+dialog.modal { border: 1px solid var(--line); border-radius: 14px; padding: 18px; background: var(--card);
+  color: var(--ink); width: min(660px, 94vw); max-height: 90vh; overflow: auto; box-shadow: 0 24px 60px rgba(0,0,0,.4); }
+dialog.modal::backdrop { background: rgba(0,0,0,.45); }
+.editable:hover { text-decoration: underline dotted; }
 .bandera { display: inline-block; height: 1.05em; width: auto; vertical-align: -0.15em; border-radius: 2px;
   box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
 .brand span { color: #f3e9cf; }

@@ -847,3 +847,27 @@ def test_columnas_configurables_y_sin_absoluto(client):
     assert "Absoluto" not in client.get(f"/admin/torneo/{tid}/clasificacion").text
     # la copia estática también lleva las columnas configurables y el script de orden
     assert "data-configurable" in client.get("/static/app.js").text
+
+
+def test_doble_clic_edita_ficha_y_lupa_en_mas_tablas(client):
+    tid = _crear_torneo(client, "suizo", "2")
+    for i in range(4):
+        _add_player(client, tid, f"JUG {i+1}", str(1900 - i * 100), birth_year=str(2000 + i))
+    token = db.get_tournament(tid)["token"]
+    client.post(f"/admin/torneo/{tid}/emparejar")
+    jug = client.get(f"/admin/torneo/{tid}/jugadores").text
+    assert 'data-ficha="ficha-' in jug and '<dialog class="modal" id="ficha-' in jug
+    assert 'title="Doble clic para editar la ficha"' in jug
+    assert "Editar ficha</summary>" not in jug  # ya no está el desplegable en cada fila
+    assert "accion\" value=\"pagado\"" in jug   # el botón de pagado sigue
+    # lupa en emparejamientos, clasificación, próximas, cuadro e incidencias
+    for url in (f"/admin/torneo/{tid}/ronda/1", f"/admin/torneo/{tid}/clasificacion",
+                f"/admin/torneo/{tid}/incidencias", f"/p/{token}/ronda/1",
+                f"/p/{token}/clasificacion", f"/p/{token}/proximas", f"/p/{token}/cuadro"):
+        html = client.get(url).text
+        assert 'data-filtra="#tabla-' in html, url
+        assert "🔍 Buscar jugador" in html, url
+    # las filas de la ronda llevan los dos nombres para buscar
+    ronda = client.get(f"/p/{token}/ronda/1").text
+    assert '<tr data-buscar="JUG' in ronda
+    assert "clasificacion" in client.get("/static/app.js").text or "data-filtra" in client.get("/static/app.js").text

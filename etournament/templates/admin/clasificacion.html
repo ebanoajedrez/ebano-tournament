@@ -45,8 +45,15 @@
   {% if not rows %}
     <p class="muted">Aún no hay clasificación: empareja la primera ronda y guarda resultados.</p>
   {% else %}
+  <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+      <div class="field" style="max-width:320px;margin:0;flex:1 1 220px">
+        <label for="q-c-cont-in">🔍 Buscar jugador</label>
+        <input type="search" id="q-c-cont-in" placeholder="Apellidos o nombre" autocomplete="off" data-filtra="#tabla-clasif" data-contador="q-c-cont">
+      </div>
+      <span id="q-c-cont" class="small muted"></span>
+    </div>
   <div class="table-wrap">
-    <table>
+    <table id="tabla-clasif">
       <thead>
         <tr>
           <th class="num">Pos</th><th>Jugador</th><th>Club</th><th>Categoría</th>
@@ -57,7 +64,7 @@
       </thead>
       <tbody>
       {% for r in rows %}
-        <tr>
+        <tr data-buscar="{{ r.entry.name }} {{ r.entry.club }} {{ r.labels|join(' ') }}">
           <td class="num pos">{{ r.position }}</td>
           <td>{% if r.entry.title %}<span class="badge gold">{{ r.entry.title }}</span> {% endif %}<span title="{{ r.entry.fed or 'FIDE' }}">{{ bandera(r.entry.fed)|safe }}</span> <b>{{ r.entry.name }}</b>
             <div class="small muted">Nº {{ r.entry.tpn }} · Elo {{ r.entry.rating or '—' }}{% if r.entry.club %} · {{ r.entry.club }}{% endif %}</div>

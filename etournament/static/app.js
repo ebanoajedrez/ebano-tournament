@@ -236,6 +236,7 @@
     }
     inp.addEventListener('input', filtrar);
     inp.addEventListener('search', filtrar);
+    inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') ev.preventDefault(); });
   });
 
   // ---------- Columnas configurables y orden al pulsar la cabecera ----------
@@ -297,6 +298,22 @@
       });
     });
   })();
+
+  // ---------- Doble clic en el nombre del jugador: abrir ficha para editar ----------
+  document.addEventListener('dblclick', function (ev) {
+    var el = ev.target.closest ? ev.target.closest('[data-ficha]') : null;
+    if (!el) return;
+    ev.preventDefault();
+    var dlg = document.getElementById(el.getAttribute('data-ficha'));
+    if (dlg && dlg.showModal) { try { dlg.showModal(); } catch (e) {} }
+  });
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (t && t.matches && t.matches('[data-cerrar-dialog]')) {
+      var d = t.closest('dialog'); if (d) d.close();
+    }
+    if (t && t.tagName === 'DIALOG' && t.classList.contains('modal')) t.close();  // clic en el fondo
+  });
 
   // barra de estado: modo ventana
   setTimeout(function () {

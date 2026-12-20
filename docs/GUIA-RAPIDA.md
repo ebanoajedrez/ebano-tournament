@@ -114,6 +114,15 @@ Sin Elo se muestra «—» (sin puntos), nunca «0». Un Elo real de cuatro cifr
 - «Absoluto» ya no se muestra: solo salen las categorías específicas (Sub-8…Sub-18, Veterano +50/+65, Femenino,
   categorías propias) y tampoco aparece en el desplegable de clasificación (queda «Todos los jugadores»).
 
+## 2 duodecies. Editar con doble clic y lupa en todas las tablas
+- En la lista de jugadores (administración) se edita la ficha haciendo **doble clic en el nombre**: se abre un
+  diálogo con todos los campos (también se cierra con Esc, con ✕, con Cancelar o pulsando fuera). Ya no hay
+  desplegable «Editar ficha» en cada fila. Los botones Presente / Retirar / Pagado / Eliminar siguen ahí.
+- La **lupa 🔍 Buscar jugador** está también en: emparejamientos de cada ronda (admin y pública), próxima ronda,
+  clasificación (admin y pública), cuadro cruzado e incidencias (busca por cualquiera de los dos jugadores de la mesa).
+  En la copia de GitHub Pages la lupa, las columnas, el orden y el tema funcionan igual (si un cambio tarda en
+  verse, recarga con Ctrl+F5: GitHub Pages cachea el HTML unos minutos).
+
 ## 3. Emparejar y pasar resultados
 - *Emparejar ronda N* (botón dorado). El suizo usa bbpPairings (holandés FIDE 2026); la liga genera su calendario Berger con colores equilibrados.
 - En la ronda: introducir resultados (1-0, 0-1, ½-½, 1-0/0-1 por incomparecencia) y **Guardar resultados**.

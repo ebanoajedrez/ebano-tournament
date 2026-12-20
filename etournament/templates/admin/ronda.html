@@ -42,15 +42,22 @@
 {% else %}
 <form method="post" action="/admin/torneo/{{ t.id }}/ronda/{{ n }}/resultados">
   <div class="card">
+<div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+      <div class="field" style="max-width:320px;margin:0;flex:1 1 220px">
+        <label for="q-r-cont-in">🔍 Buscar jugador</label>
+        <input type="search" id="q-r-cont-in" placeholder="Apellidos o nombre" autocomplete="off" data-filtra="#tabla-ronda" data-contador="q-r-cont">
+      </div>
+      <span id="q-r-cont" class="small muted"></span>
+    </div>
     <div class="table-wrap">
-      <table class="table-big">
+      <table class="table-big" id="tabla-ronda">
         <thead>
           <tr><th class="center">Mesa</th><th>Blancas</th><th class="center">Resultado</th><th>Negras</th></tr>
         </thead>
         <tbody>
         {% for row in view %}
           {% if not row.bye %}
-          <tr>
+          <tr data-buscar="{{ row.white.name if row.white else '' }} {{ row.black.name if row.black else '' }}">
             <td class="center">{{ row.p.board }}</td>
             <td>
               <b>{{ row.white.name if row.white else '—' }}</b>{% if row.white and row.white.title %} <span class="badge gold">{{ row.white.title }}</span>{% endif %}
