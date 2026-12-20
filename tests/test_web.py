@@ -930,3 +930,40 @@ def test_puntos_antes_de_la_ronda_en_emparejamientos(client):
     # el PDF también lleva las columnas de puntos antes de la ronda
     pdf = client.get(f"/admin/torneo/{tid}/pdf").content
     assert pdf[:5] == b"%PDF-"
+
+
+def test_teclas_rapidas_y_revisar_no_comparecidos(client):
+    tid = _crear_torneo(client, "suizo", "3")
+    for i in range(4):
+        _add_player(client, tid, f"J{i+1}, Jugador", str(1900 - 100 * i))
+    client.post(f"/admin/torneo/{tid}/emparejar")
+    rows1 = [p for p in db.list_pairings(tid, 1) if not p["bye_type"]]
+    ronda = client.get(f"/admin/torneo/{tid}/ronda/1").text
+    assert "Teclas rápidas" in ronda and "<kbd>1</kbd>" in ronda and "<kbd>6</kbd>" in ronda
+    assert "1 · 1-0" in ronda and "6 · − −" in ronda and 'value="0-0"' in ronda
+    js = client.get("/static/app.js").text
+    assert "TECLAS" in js and '"4": "1-0F"' in js and '"6": "0-0"' in js
+    # resultados: mesa 1 normal, mesa 2 doble incomparecencia
+    data = {f"res_{rows1[0]['id']}": "1-0", f"res_{rows1[1]['id']}": "0-0"}
+    client.post(f"/admin/torneo/{tid}/ronda/1/resultados", data=data)
+    # tras cerrar la ronda con ausentes → página «No comparecieron» con opciones
+    rev = client.get(f"/admin/torneo/{tid}/revisar-no-comparecidos")
+    assert rev.status_code == 200
+    html = rev.text
+    ausente_w = db.get_entry(rows1[1]["white_id"])
+    ausente_b = db.get_entry(rows1[1]["black_id"])
+    assert "No comparecieron en la ronda 1" in html
+    assert ausente_w["name"] in html and ausente_b["name"] in html
+    assert 'value="retirar"' in html and 'value="bye0"' in html and 'value="sigue"' in html
+    # uno se retira y al otro se le da bye 0 en la ronda 2
+    client.post(f"/admin/torneo/{tid}/revisar-no-comparecidos", data={
+        f"dec_{ausente_w['id']}": "retirar", f"dec_{ausente_b['id']}": "bye0",
+    })
+    ew = db.get_entry(ausente_w["id"])
+    eb = db.get_entry(ausente_b["id"])
+    assert ew["withdrawn_round"] == 2
+    assert eb["byes_d"].get("2") == "zero"
+    # ya no hay ausentes pendientes de decidir
+    r2 = client.get(f"/admin/torneo/{tid}/revisar-no-comparecidos").text
+    assert ausente_w["name"] not in r2   # el retirado ya no aparece
+    assert ausente_b["name"] in r2        # el del bye 0 sigue en la lista hasta emparejar la ronda 2

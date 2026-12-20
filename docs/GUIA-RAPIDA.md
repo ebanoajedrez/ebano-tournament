@@ -141,6 +141,17 @@ En los emparejamientos (ronda de administración, ronda pública y próxima rond
 etiqueta con los **puntos que tenía antes de esa ronda** (p. ej. `1.0`), con el resultado en medio. En el PDF,
 la tabla de cada ronda lleva columnas **Pts** junto a Blancas y Negras. En la ronda 1 todos salen con 0.0.
 
+## 2 quindecies. Teclas rápidas para pasar resultados y revisión de ausentes
+- En la pantalla de la ronda (administración) hay un desplegable **⌨ Teclas rápidas** con los atajos:
+  `1` → 1-0 (ganan blancas) · `2` → ½-½ (tablas) · `3` → 0-1 (ganan negras) · `4` → + − (incomparecencia negras)
+  · `5` → − + (incomparecencia blancas) · `6` → − − (doble incomparecencia). Al pulsar la tecla se rellena el
+  desplegable de esa mesa y el cursor **salta solo a la siguiente mesa**; al acabar, Guardar resultados. El cursor
+  se coloca en la primera mesa sin resultado y las opciones del desplegable llevan su número de tecla delante.
+- Al guardar los resultados de una ronda completa, si alguien no compareció la app **salta a la página «No
+  comparecieron en la ronda N»** con tres opciones por jugador: **Sigue** (se le empareja), **Se retira del torneo**
+  (no se le empareja más, sus rondas pendientes cuentan 0) o **Bye 0 en la ronda N+1** (descansa esa ronda sin
+  puntos y sigue después). Se aplica todo junto y vuelve al panel.
+
 ## 3. Emparejar y pasar resultados
 - *Emparejar ronda N* (botón dorado). El suizo usa bbpPairings (holandés FIDE 2026); la liga genera su calendario Berger con colores equilibrados.
 - En la ronda: introducir resultados (1-0, 0-1, ½-½, 1-0/0-1 por incomparecencia) y **Guardar resultados**.

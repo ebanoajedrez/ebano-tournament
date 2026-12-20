@@ -40,7 +40,26 @@
     {% endif %}
   </div>
 {% else %}
+{% set teclas = {'1-0': '1', '1/2-1/2': '2', '0-1': '3', '1-0F': '4', '0-1F': '5', '0-0': '6'} %}
 <form method="post" action="/admin/torneo/{{ t.id }}/ronda/{{ n }}/resultados">
+  <details class="card tight" style="margin-bottom:8px">
+    <summary><b>⌨ Teclas rápidas</b> <span class="muted small">— pulsa un número en la mesa para poner el resultado y salta sola a la siguiente mesa</span></summary>
+    <div class="table-wrap" style="margin-top:8px">
+      <table class="compact">
+        <thead><tr><th class="num">Tecla</th><th>Resultado</th><th>Qué hace</th></tr></thead>
+        <tbody>
+          <tr><td class="num"><kbd>1</kbd></td><td><b>1-0</b></td><td>Ganan blancas</td></tr>
+          <tr><td class="num"><kbd>2</kbd></td><td><b>½-½</b></td><td>Tablas</td></tr>
+          <tr><td class="num"><kbd>3</kbd></td><td><b>0-1</b></td><td>Ganan negras</td></tr>
+          <tr><td class="num"><kbd>4</kbd></td><td><b>+ −</b></td><td>Incomparecencia negras (gana blancas por forfait)</td></tr>
+          <tr><td class="num"><kbd>5</kbd></td><td><b>− +</b></td><td>Incomparecencia blancas (gana negras por forfait)</td></tr>
+          <tr><td class="num"><kbd>6</kbd></td><td><b>− −</b></td><td>Doble incomparecencia (0 y 0)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted" style="margin:6px 0 0">Al abrir la ronda el cursor ya está en la primera mesa sin resultado. Pulsa la tecla y pasarás a la
+      siguiente; al terminar pulsa <b>Guardar resultados</b>. También puedes elegir el resultado a mano en el desplegable.</p>
+  </details>
   <div class="card">
 <div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:8px">
       <div class="field" style="max-width:320px;margin:0;flex:1 1 220px">
@@ -68,7 +87,7 @@
               <select name="res_{{ row.p.id }}" style="min-width:130px;text-align:center">
                 <option value="" {% if not row.p.result %}selected{% endif %}>— sin resultado —</option>
                 {% for vr in valid_results if vr %}
-                <option value="{{ vr }}" {% if row.p.result == vr %}selected{% endif %}>{{ result_labels[vr] }}</option>
+                <option value="{{ vr }}" {% if row.p.result == vr %}selected{% endif %}>{% if teclas.get(vr) %}{{ teclas[vr] }} · {% endif %}{{ result_labels[vr] }}</option>
                 {% endfor %}
               </select>
             </td>

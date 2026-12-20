@@ -54,7 +54,7 @@ async def _html_sin_cache(request: Request, call_next):
 
 SERVER_PORT = 8080
 
-VALID_RESULTS = ["", "1-0", "0-1", "1/2-1/2", "1-0F", "0-1F"]
+VALID_RESULTS = ["", "1-0", "1/2-1/2", "0-1", "1-0F", "0-1F", "0-0"]
 RESULT_LABELS = {
     "1-0": "1-0", "0-1": "0-1", "1/2-1/2": "½-½",
     "1-0F": "+ −", "0-1F": "− +", "0-0": "− −",   # incomparecencia: + se lleva el punto, − el que no comparece
@@ -892,12 +892,56 @@ async def admin_resultados(request: Request, tid: int, n: int):
     _auto_publicar(tid)
     if db.round_complete(tid, n):
         nc = _no_comparecidos(tid, db.get_tournament(tid) or t)
-        aviso = ""
         if nc:
-            aviso = (" No comparecieron: " + ", ".join(x["entry"]["name"] for x in nc) +
-                     ". Revisa en el panel si se retiran antes de emparejar la siguiente ronda.")
-        return _ok(f"/admin/torneo/{tid}", f"Ronda {n} cerrada. Clasificación actualizada.{aviso}")
+            nombres = ", ".join(x["entry"]["name"] for x in nc)
+            return _ok(f"/admin/torneo/{tid}/revisar-no-comparecidos",
+                       f"Ronda {n} cerrada. No comparecieron: {nombres}. Dinos qué hacemos con ellos.")
+        return _ok(f"/admin/torneo/{tid}", f"Ronda {n} cerrada. Clasificación actualizada.")
     return _ok(f"/admin/torneo/{tid}/ronda/{n}", "Resultados guardados (faltan partidas por cerrar).")
+
+
+@app.get("/admin/torneo/{tid}/revisar-no-comparecidos")
+def admin_revisar_nc(request: Request, tid: int):
+    """Tras cerrar la ronda: qué hacemos con los que no comparecieron (retirar, bye 0 o siguen)."""
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    nc = _no_comparecidos(tid, t)
+    if not nc:
+        return _ok(f"/admin/torneo/{tid}", "No hay jugadores que no hayan comparecido en la última ronda.")
+    ronda = int(t.get("current_round") or 0)
+    return templates.TemplateResponse(request, "admin/revisar_nc.html", {
+        "t": t, "nc": nc, "ronda": ronda, "siguiente": ronda + 1, "flash": _flash(request),
+    })
+
+
+@app.post("/admin/torneo/{tid}/revisar-no-comparecidos")
+async def admin_revisar_nc_post(request: Request, tid: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    cur = int(t.get("current_round") or 0)
+    form = await request.form()
+    retirados: list[str] = []
+    byes: list[str] = []
+    for x in _no_comparecidos(tid, t):
+        e = x["entry"]
+        dec = str(form.get(f"dec_{e['id']}") or "sigue")
+        if dec == "retirar":
+            db.update_entry(e["id"], withdrawn_round=cur + 1)
+            retirados.append(e["name"])
+        elif dec == "bye0":
+            d = dict(e.get("byes_d") or {})
+            d[str(cur + 1)] = "zero"
+            db.update_entry(e["id"], byes=d)
+            byes.append(e["name"])
+    _auto_publicar(tid)
+    partes = []
+    if retirados:
+        partes.append("Retirados: " + ", ".join(retirados))
+    if byes:
+        partes.append(f"Bye 0 en la ronda {cur + 1}: " + ", ".join(byes))
+    return _ok(f"/admin/torneo/{tid}", "; ".join(partes) if partes else "Todos siguen en el torneo.")
 
 
 @app.post("/admin/torneo/{tid}/ronda/{n}/deshacer")

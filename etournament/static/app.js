@@ -299,6 +299,37 @@
     });
   })();
 
+  // ---------- Ronda: teclas rápidas 1-6 (resultado + salta a la siguiente mesa) ----------
+  (function () {
+    var TECLAS = {"1": "1-0", "2": "1/2-1/2", "3": "0-1", "4": "1-0F", "5": "0-1F", "6": "0-0"};
+    var sels = Array.prototype.slice.call(document.querySelectorAll('select[name^="res_"]'));
+    if (!sels.length) return;
+    function irA(sel) {
+      if (!sel) return;
+      try { sel.focus({ preventScroll: true }); } catch (e) { sel.focus(); }
+      if (sel.scrollIntoView) sel.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    irA(sels.find(function (s) { return !s.value; }) || sels[0]);
+    document.addEventListener('keydown', function (ev) {
+      if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+      var t = ev.target, tag = t && t.tagName ? t.tagName : '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      var val = TECLAS[ev.key];
+      if (!val) return;
+      var activo = document.activeElement;
+      var sel = null;
+      if (tag === 'SELECT' && t.name && t.name.indexOf('res_') === 0) sel = t;
+      else if (activo && activo.tagName === 'SELECT' && activo.name && activo.name.indexOf('res_') === 0) sel = activo;
+      if (!sel) sel = sels.find(function (s) { return !s.value; }) || sels[0];
+      ev.preventDefault();
+      sel.value = val;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      var i = sels.indexOf(sel);
+      if (i >= 0 && i + 1 < sels.length) irA(sels[i + 1]);
+      else { var b = document.querySelector('form button[type="submit"]'); if (b) b.focus(); }
+    });
+  })();
+
   // ---------- Doble clic en el nombre del jugador: abrir ficha para editar ----------
   document.addEventListener('dblclick', function (ev) {
     var el = ev.target.closest ? ev.target.closest('[data-ficha]') : null;
