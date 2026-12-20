@@ -82,6 +82,12 @@ En el torneo → **Byes y retiradas** hay una tabla con todos los jugadores y to
   - **clasificación** con los desempates (si ya hay rondas);
   - una página por ronda con las mesas (blancas, negras, resultado) y los byes/descansos.
 
+## 2 septies. Eliminar jugador
+En la lista de jugadores cada fila tiene el botón rojo **Eliminar** (con confirmación), útil para duplicados o
+errores de inscripción. Antes de empezar el torneo borra y renumera los dorsales. Con rondas ya emparejadas,
+un jugador que **ya tiene partidas o byes** no se borra (para eso está **Retirar**); un inscrito tardío que aún
+no ha jugado sí se puede eliminar, y los dorsales se compactan sin huecos para el TRF.
+
 ## 3. Emparejar y pasar resultados
 - *Emparejar ronda N* (botón dorado). El suizo usa bbpPairings (holandés FIDE 2026); la liga genera su calendario Berger con colores equilibrados.
 - En la ronda: introducir resultados (1-0, 0-1, ½-½, 1-0/0-1 por incomparecencia) y **Guardar resultados**.

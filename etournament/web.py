@@ -613,11 +613,17 @@ async def admin_jugador_accion(request: Request, tid: int, eid: int):
             return d
 
     if accion == "borrar":
-        if int(t.get("current_round") or 0) > 0:
-            return _err(f"/admin/torneo/{tid}/jugadores", "No se puede borrar con el torneo empezado; usa 'Retirar'.")
+        cur = int(t.get("current_round") or 0)
+        if cur > 0 and db.entry_has_pairings(eid):
+            return _err(f"/admin/torneo/{tid}/jugadores",
+                        f"{e['name']} ya tiene emparejamientos: para sacarlo usa «Retirar» (o deshaz la ronda).")
         db.delete_entry(eid)
+        if cur == 0:
+            db.assign_tpns(tid)
+        else:
+            db.compact_tpns(tid)
         _auto_publicar(tid)
-        return _ok(f"/admin/torneo/{tid}/jugadores", "Jugador borrado.")
+        return _ok(f"/admin/torneo/{tid}/jugadores", f"Jugador eliminado: {e['name']}.")
     if accion == "pagado":
         db.update_entry(eid, paid=0 if e.get("paid") else 1)
         _auto_publicar(tid)

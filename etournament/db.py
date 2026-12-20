@@ -312,6 +312,25 @@ def assign_tpns(tid: int) -> None:
             conn.execute("UPDATE entries SET tpn=? WHERE id=?", (i, e["id"]))
 
 
+def entry_has_pairings(eid: int) -> bool:
+    """¿El jugador aparece en algún emparejamiento (partida o bye)?"""
+    with connect() as conn:
+        r = conn.execute(
+            "SELECT 1 FROM pairings WHERE white_id=? OR black_id=? LIMIT 1", (eid, eid)
+        ).fetchone()
+    return bool(r)
+
+
+def compact_tpns(tid: int) -> None:
+    """Renumera los dorsales 1..n conservando el orden actual (sin huecos para el TRF)."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT id FROM entries WHERE tournament_id=? ORDER BY tpn, id", (tid,)
+        ).fetchall()
+        for i, r in enumerate(rows, start=1):
+            conn.execute("UPDATE entries SET tpn=? WHERE id=?", (i, r["id"]))
+
+
 def append_entry_tpn(tid: int) -> None:
     """TPN provisional para una entrada tardía: va al final."""
     with connect() as conn:

@@ -609,3 +609,35 @@ def test_pdf_a4_y_lista_por_elo(client):
     paginas = data.count(b"/Type /Page") - data.count(b"/Type /Pages")
     assert paginas >= 4, paginas  # portada QR, inscritos, clasificación y ronda 1
     assert len(data) > 4000
+
+
+def test_eliminar_jugador_duplicado_o_tardio(client):
+    tid = _crear_torneo(client, "suizo", "2")
+    _add_player(client, tid, "UNO, Jugador", "1900")
+    _add_player(client, tid, "DOS, Jugador", "1800")
+    _add_player(client, tid, "UNO, Jugador", "1900")  # duplicado
+    assert len(db.list_entries(tid)) == 3
+    dup = sorted(db.list_entries(tid), key=lambda e: e["id"])
+    dup = [e for e in dup if e["name"] == "UNO, Jugador"][1]
+    r = client.post(f"/admin/torneo/{tid}/jugador/{dup['id']}", data={"accion": "borrar"})
+    assert r.status_code == 200 and "eliminado" in r.text.lower()
+    assert len(db.list_entries(tid)) == 2
+    assert sorted(e["tpn"] for e in db.list_entries(tid)) == [1, 2]
+    # el botón Eliminar está visible en la lista
+    assert 'value="borrar"' in client.get(f"/admin/torneo/{tid}/jugadores").text
+
+    # con el torneo empezado: el que ya jugó no se puede borrar, el tardío sin partidas sí
+    client.post(f"/admin/torneo/{tid}/emparejar")
+    e1 = next(e for e in db.list_entries(tid) if e["name"] == "DOS, Jugador")
+    r = client.post(f"/admin/torneo/{tid}/jugador/{e1['id']}", data={"accion": "borrar"})
+    assert r.status_code == 200 and "Retirar" in r.text
+    assert db.get_entry(e1["id"]) is not None
+    _add_player(client, tid, "TARDIO, Sin Partidas", "1200")
+    tardio = next(e for e in db.list_entries(tid) if e["name"] == "TARDIO, Sin Partidas")
+    assert tardio["tpn"] == 3
+    r = client.post(f"/admin/torneo/{tid}/jugador/{tardio['id']}", data={"accion": "borrar"})
+    assert len(db.list_entries(tid)) == 2
+    assert sorted(e["tpn"] for e in db.list_entries(tid)) == [1, 2]
+    # se puede seguir emparejando la ronda 2 sin huecos de dorsales
+    r = client.post(f"/admin/torneo/{tid}/emparejar")
+    assert r.status_code == 200

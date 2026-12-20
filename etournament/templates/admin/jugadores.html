@@ -120,12 +120,10 @@
                 <input type="hidden" name="accion" value="pagado">
                 <button class="btn small" type="submit">{{ 'No pagado' if e.paid else 'Pagado' }}</button>
               </form>
-              {% if not started %}
-              <form method="post" action="/admin/torneo/{{ t.id }}/jugador/{{ e.id }}" class="inline" data-confirm="¿Borrar a {{ e.name }}?">
+              <form method="post" action="/admin/torneo/{{ t.id }}/jugador/{{ e.id }}" class="inline" data-confirm="¿Eliminar a {{ e.name }} de la lista?">
                 <input type="hidden" name="accion" value="borrar">
-                <button class="btn small danger" type="submit">Borrar</button>
+                <button class="btn small danger" type="submit" title="Eliminar jugador (si ya tiene partidas, hay que retirarlo)">Eliminar</button>
               </form>
-              {% endif %}
             </div>
             <details style="margin-top:4px">
               <summary class="small">Editar ficha</summary>
