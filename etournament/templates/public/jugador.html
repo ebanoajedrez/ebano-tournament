@@ -13,7 +13,7 @@
   <div class="meta">
     {% if e.club %}<span>♟ {{ e.club }}</span>{% endif %}
     {% if e.rating %}<span>Elo {{ e.rating }}</span>{% endif %}
-    {% if e.fed %}<span>{{ bandera(e.fed) }} {{ e.fed }}</span>{% endif %}
+    {% if e.fed %}<span>{{ bandera(e.fed)|safe }} {{ e.fed }}</span>{% endif %}
     {% for lb in labels %}<span>{{ lb }}</span>{% endfor %}
   </div>
 </div>

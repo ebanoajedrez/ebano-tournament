@@ -20,6 +20,12 @@
     {% if t.rounds %}<span>🔁 {{ t.rounds }} rondas</span>{% endif %}
     <span>⏱ {{ rhythm_label(t.rhythm) }}{% if t.time_control %} · {{ t.time_control }}{% endif %}</span>
   </div>
+  {% if t.description %}<p class="desc" style="white-space:pre-line;margin:12px 0 0;font-size:1.03rem;line-height:1.45">{{ t.description }}</p>{% endif %}
+  {% if t.reg_url %}
+  <div class="row" style="margin-top:12px">
+    <a class="btn primary" href="{{ t.reg_url }}" target="_blank" rel="noopener">📝 Enlace de inscripción ↗</a>
+  </div>
+  {% endif %}
 </div>
 
 {% include "public/_tabs.html" %}
@@ -35,7 +41,7 @@
         {% for r in top %}
           <tr>
             <td class="num pos {{ 'first' if loop.first else '' }}">{{ r.position }}</td>
-            <td>{% if r.entry.title %}<span class="badge gold">{{ r.entry.title }}</span> {% endif %}<span title="{{ r.entry.fed or 'FIDE' }}">{{ bandera(r.entry.fed) }}</span> <a href="/p/{{ t.token }}/jugador/{{ r.entry_id }}"><b>{{ r.entry.name }}</b></a>
+            <td>{% if r.entry.title %}<span class="badge gold">{{ r.entry.title }}</span> {% endif %}<span title="{{ r.entry.fed or 'FIDE' }}">{{ bandera(r.entry.fed)|safe }}</span> <a href="/p/{{ t.token }}/jugador/{{ r.entry_id }}"><b>{{ r.entry.name }}</b></a>
               <div class="small muted">{{ r.entry.club or '' }}{% if r.entry.club and r.entry.rating %} · {% endif %}{{ r.entry.rating or '' }}</div>
             </td>
             <td class="num score">{{ '%.1f'|format(r.score) }}</td>
@@ -90,7 +96,7 @@
         {% for r in g.rows %}
           <tr>
             <td class="num pos {{ 'first' if r.position == 1 else '' }}">{{ r.position }}</td>
-            <td>{% if r.entry.title %}<span class="badge gold">{{ r.entry.title }}</span> {% endif %}<span title="{{ r.entry.fed or 'FIDE' }}">{{ bandera(r.entry.fed) }}</span> <a href="/p/{{ t.token }}/jugador/{{ r.entry.id }}"><b>{{ r.entry.name }}</b></a></td>
+            <td>{% if r.entry.title %}<span class="badge gold">{{ r.entry.title }}</span> {% endif %}<span title="{{ r.entry.fed or 'FIDE' }}">{{ bandera(r.entry.fed)|safe }}</span> <a href="/p/{{ t.token }}/jugador/{{ r.entry.id }}"><b>{{ r.entry.name }}</b></a></td>
             <td class="num score">{{ '%.1f'|format(r.score) }}</td>
           </tr>
         {% endfor %}

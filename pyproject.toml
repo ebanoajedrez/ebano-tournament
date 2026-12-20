@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ebano-tournament"
-version = "0.6.3"
+version = "0.7.0"
 description = "ÉbanoTournament — arbitraje de torneos de ajedrez (suizo FIDE holandés y liga) con QR y páginas públicas"
 readme = "README.md"
 requires-python = ">=3.11"

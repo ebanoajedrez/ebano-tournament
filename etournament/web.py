@@ -118,6 +118,18 @@ def _flash(request: Request) -> dict:
     return {"err": request.query_params.get("err", ""), "ok": request.query_params.get("ok", "")}
 
 
+def _url_limpia(raw: str) -> str:
+    """URL de inscripción: vacía, o con esquema http(s); si pegan 'dominio.com/form' se añade https://."""
+    u = (raw or "").strip()
+    if not u:
+        return ""
+    if u.lower().startswith(("http://", "https://")):
+        return u[:500]
+    if " " in u or "." not in u:
+        return ""
+    return ("https://" + u)[:500]
+
+
 def _auto_publicar(tid: int) -> None:
     """Si el enlace permanente está configurado con publicación automática, republica."""
     try:
@@ -307,6 +319,7 @@ def admin_editar_post(
     tb1: str = Form(""), tb2: str = Form(""), tb3: str = Form(""), tb4: str = Form(""), tb5: str = Form(""),
     tb6: str = Form(""), tb7: str = Form(""), tb8: str = Form(""),
     double_round: str = Form(""), league_bye_points: str = Form("0"), bye_points: str = Form("1"),
+    description: str = Form(""), reg_url: str = Form(""),
 ):
     t = db.get_tournament(tid)
     if not t:
@@ -319,6 +332,7 @@ def admin_editar_post(
         "initial_color": initial_color if initial_color in ("white", "black") else "white",
         "tiebreaks": tbs, "double_round": 1 if double_round else 0,
         "league_bye_points": float(league_bye_points or 0), "bye_points": float(bye_points or 1),
+        "description": description.strip()[:2000], "reg_url": _url_limpia(reg_url),
     }
     if int(t.get("current_round") or 0) == 0 and str(rounds).isdigit():
         if t["type"] == "suizo" and int(rounds) > 0:

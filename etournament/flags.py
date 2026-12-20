@@ -45,12 +45,15 @@ def _emoji_iso2(iso2: str) -> str:
     return "".join(chr(0x1F1E6 + ord(ch) - ord("A")) for ch in iso2.upper())
 
 
+_IMG_FIDE = ('<img class="bandera" src="/static/bandera-fide.svg" alt="FIDE" title="FIDE">')
+
+
 def bandera(fed: str | None) -> str:
-    """Emoji de bandera para un código FIDE (ESP → 🇪🇸). Sin federación (o FIDE) → bandera FIDE."""
+    """HTML de la bandera: emoji para países conocido, imagen oficial FIDE si no tiene federación."""
     code = (fed or "").strip().upper()
     if not code or code == "FID":
-        return "\U0001F3F3\uFE0F"  # bandera FIDE (blanca)
+        return _IMG_FIDE
     if code in _TAG_FLAGS:
         return _TAG_FLAGS[code]
     iso2 = _FED_ISO2.get(code) or (code if len(code) == 2 else "")
-    return _emoji_iso2(iso2) or "\U0001F3F3\uFE0F"
+    return _emoji_iso2(iso2) or _IMG_FIDE

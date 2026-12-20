@@ -24,7 +24,15 @@
   </div>
   <div class="field-row">
     <div class="field">
-      <label for="rhythm">Ritmo de juego</label>
+      <label for="description">Descripción pública <span class="muted">(se muestra en la portada pública del torneo)</span></label>
+      <textarea id="description" name="description" rows="3" placeholder="Bases, horario, premios, categorías, cuota…">{{ t.description }}</textarea>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="reg_url">Enlace de inscripción <span class="muted">(opcional; aparece en la portada pública y en la lista de inscritos)</span></label>
+        <input type="text" id="reg_url" name="reg_url" value="{{ t.reg_url }}" placeholder="https://… (formulario de inscripción, web del club, correo…)"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="rhythm">Ritmo de juego</label>
       <select id="rhythm" name="rhythm">
         {% for key, lab, field, elolab in rhythms %}
         <option value="{{ key }}" {% if t.rhythm == key %}selected{% endif %}>{{ lab }}</option>

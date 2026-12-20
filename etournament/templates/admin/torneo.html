@@ -24,7 +24,9 @@
       {% if t.start_date %}<span>{{ t.start_date }}{% if t.end_date and t.end_date != t.start_date %} → {{ t.end_date }}{% endif %}</span>{% endif %}
       <span>{{ rhythm_label(t.rhythm) }}{% if t.time_control %} · {{ t.time_control }}{% endif %}</span>
       {% if t.venue %}<span>{{ t.venue }}{% if t.city %}, {{ t.city }}{% endif %}</span>{% endif %}
+      {% if t.reg_url %}<a href="{{ t.reg_url }}" target="_blank" rel="noopener">📝 Enlace de inscripción ↗</a>{% endif %}
     </div>
+    {% if t.description %}<p class="small muted" style="white-space:pre-line;margin:6px 0 0">{{ t.description }}</p>{% endif %}
   </div>
   <a class="btn small" href="/admin/torneo/{{ t.id }}/editar">Editar</a>
 </div>

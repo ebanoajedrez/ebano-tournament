@@ -172,6 +172,8 @@ a:hover { text-decoration: underline; }
 .brand { color: var(--on-dark); font-weight: 700; letter-spacing: .2px; font-size: 1.05rem; display: flex; gap: 8px; align-items: center; }
 .brand:hover { text-decoration: none; opacity: .9; }
 .brand-logo { width: 22px; height: 22px; border-radius: 5px; display: block; flex: 0 0 22px; }
+.bandera { display: inline-block; height: 1.05em; width: auto; vertical-align: -0.15em; border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
 .brand span { color: #f3e9cf; }
 .topnav { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .topnav a, .topnav span { color: var(--on-dark-muted); font-size: .92rem; padding: 5px 9px; border-radius: 8px; }

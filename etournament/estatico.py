@@ -50,8 +50,9 @@ def _reescribir(html: str, token: str, cuando: str) -> str:
                     ("/jugadores", "jugadores.html"), ("/cuadro", "cuadro.html")):
         html = html.replace(f'href="/p/{token}{suf}', f'href="{fn}')
     html = html.replace(f'href="/p/{token}"', 'href="index.html"')
-    html = re.sub(r"/static/app\.css\?v=[^\"]*", "estilo.css", html)
-    html = re.sub(r"/static/icono\.png\?v=[^\"]*", "icono.png", html)
+    html = re.sub(r"/static/app\.css(\?v=[^\"]*)?", "estilo.css", html)
+    html = re.sub(r"/static/icono\.png(\?v=[^\"]*)?", "icono.png", html)
+    html = re.sub(r"/static/bandera-fide\.svg(\?v=[^\"]*)?", "bandera-fide.svg", html)
     html = re.sub(r'<script src="/static/app\.js\?v=[^"]*"></script>', "", html)
     html = html.replace("</head>", '<meta http-equiv="refresh" content="60"></head>', 1)
     aviso = (
@@ -85,6 +86,7 @@ def exportar_estatico(t: dict, entries: list[dict], base_url: str) -> dict[str, 
     with httpx.Client(base_url=base_url, timeout=40, follow_redirects=True) as c:
         css = c.get("/static/app.css").content
         icono = c.get("/static/icono.png").content
+        bandera_fide = c.get("/static/bandera-fide.svg").content
         for name, path in pages.items():
             r = c.get(f"/p/{token}{path}")
             if r.status_code != 200:
@@ -92,6 +94,7 @@ def exportar_estatico(t: dict, entries: list[dict], base_url: str) -> dict[str, 
             files[name] = _reescribir(r.text, token, cuando).encode("utf-8")
     files["estilo.css"] = css
     files["icono.png"] = icono
+    files["bandera-fide.svg"] = bandera_fide
     files["version.json"] = json.dumps(
         {"token": token, "torneo": t["name"], "actualizado": cuando}, ensure_ascii=False
     ).encode("utf-8")
@@ -167,14 +170,21 @@ def _publicar_arbol(files: dict[str, bytes], repo: str, headers: dict, token: st
         head_sha = ref["object"]["sha"]
         commit = _api("GET", f"/repos/{repo}/git/commits/{head_sha}", headers)
         base_tree = commit["tree"]["sha"]
+        binarias = (".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".pdf", ".zip")
         tree = []
         for name, content in files.items():
             entry = {"path": f"docs/{token}/{name}", "mode": "100644", "type": "blob"}
-            try:
-                entry["content"] = content.decode("utf-8")
-            except UnicodeDecodeError:
-                entry["content"] = base64.b64encode(content).decode("ascii")
-                entry["encoding"] = "base64"
+            texto = not name.lower().endswith(binarias)
+            if texto:
+                try:
+                    entry["content"] = content.decode("utf-8")
+                except UnicodeDecodeError:
+                    texto = False
+            if not texto:
+                # el árbol sólo admite content en utf-8: los binarios van como blob base64
+                blob = _api("POST", f"/repos/{repo}/git/blobs", headers,
+                            {"content": base64.b64encode(content).decode("ascii"), "encoding": "base64"})
+                entry["sha"] = blob["sha"]
             tree.append(entry)
         nueva = _api("POST", f"/repos/{repo}/git/trees", headers,
                      {"base_tree": base_tree, "tree": tree})

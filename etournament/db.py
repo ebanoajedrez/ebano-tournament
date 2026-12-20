@@ -49,6 +49,8 @@ CREATE TABLE IF NOT EXISTS tournaments (
   initial_color TEXT NOT NULL DEFAULT 'white',
   status TEXT NOT NULL DEFAULT 'inscripcion',
   public_url TEXT DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  reg_url TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL
 );
 
@@ -135,6 +137,10 @@ def init_db() -> None:
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(tournaments)")}
         if "rhythm" not in cols:
             conn.execute("ALTER TABLE tournaments ADD COLUMN rhythm TEXT NOT NULL DEFAULT 'clasico'")
+        if "description" not in cols:
+            conn.execute("ALTER TABLE tournaments ADD COLUMN description TEXT NOT NULL DEFAULT ''")
+        if "reg_url" not in cols:
+            conn.execute("ALTER TABLE tournaments ADD COLUMN reg_url TEXT NOT NULL DEFAULT ''")
 
 
 def row_to_dict(row) -> dict:
@@ -169,6 +175,8 @@ def create_tournament(data: dict) -> int:
         "tiebreaks": json.dumps(data.get("tiebreaks") or ["BH-C1", "BH", "SB", "DE", "BWG"]),
         "double_round": 1 if data.get("double_round") else 0,
         "initial_color": data.get("initial_color", "white"),
+        "description": data.get("description", ""),
+        "reg_url": data.get("reg_url", ""),
         "created_at": now(),
     }
     cols = ", ".join(fields)

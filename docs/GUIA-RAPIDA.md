@@ -88,6 +88,13 @@ errores de inscripción. Antes de empezar el torneo borra y renumera los dorsale
 un jugador que **ya tiene partidas o byes** no se borra (para eso está **Retirar**); un inscrito tardío que aún
 no ha jugado sí se puede eliminar, y los dorsales se compactan sin huecos para el TRF.
 
+## 2 octies. Bandera FIDE, descripción pública y enlace de inscripción
+- Sin federación (o FID) se muestra la **bandera oficial de la FIDE** (imagen SVG descargada de ratings.fide.com,
+  `static/bandera-fide.svg`), no un emoji; se incluye en la copia estática de GitHub Pages.
+- En **Editar torneo**: **Descripción pública** (texto libre; sale en la portada pública) y **Enlace de inscripción**
+  (formulario, web del club…; se añade https:// si falta y aparece en la portada pública, en la lista de inscritos
+  y en el panel del torneo).
+
 ## 3. Emparejar y pasar resultados
 - *Emparejar ronda N* (botón dorado). El suizo usa bbpPairings (holandés FIDE 2026); la liga genera su calendario Berger con colores equilibrados.
 - En la ronda: introducir resultados (1-0, 0-1, ½-½, 1-0/0-1 por incomparecencia) y **Guardar resultados**.

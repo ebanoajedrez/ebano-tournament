@@ -417,6 +417,7 @@ def test_exportar_estatico_y_url_permanente(client):
     tid = _crear_torneo(client, "suizo", "2")
     for i in range(4):
         _add_player(client, tid, f"EST {i+1}", str(1900 - i * 100))
+    db.update_entry(db.list_entries(tid)[0]["id"], fed="")  # sin federación → bandera FIDE en imagen
     client.post(f"/admin/torneo/{tid}/emparejar")
     token = db.get_tournament(tid)["token"]
     s = socket.socket()
@@ -436,7 +437,10 @@ def test_exportar_estatico_y_url_permanente(client):
         server.should_exit = True
         hilo.join(timeout=5)
     assert {"index.html", "clasificacion.html", "proximas.html", "jugadores.html", "cuadro.html",
-            "ronda-1.html", "estilo.css", "icono.png"}.issubset(files.keys())
+            "ronda-1.html", "estilo.css", "icono.png", "bandera-fide.svg"}.issubset(files.keys())
+    jug_html = files["jugadores.html"].decode("utf-8")
+    assert 'src="bandera-fide.svg"' in jug_html and '/static/bandera-fide.svg' not in jug_html
+    assert files["bandera-fide.svg"].lstrip().startswith(b"<?xml")  # SVG original de la FIDE
     for n, b in files.items():
         if n.endswith(".html"):
             html = b.decode("utf-8")
@@ -455,8 +459,8 @@ def test_banderas_categorias_propias_y_fide_esp_primero(client):
     from etournament import categories, fide, flags
 
     assert flags.bandera("ESP") == "🇪🇸" and flags.bandera("FRA") == "🇫🇷"
-    assert flags.bandera("") == "🏳️" and flags.bandera("FID") == "🏳️"
-    assert flags.bandera("XXX") == "🏳️"  # federación desconocida → bandera FIDE
+    assert "bandera-fide.svg" in flags.bandera("") and "bandera-fide.svg" in flags.bandera("FID")
+    assert "bandera-fide.svg" in flags.bandera("XXX")  # federación desconocida → bandera FIDE
     orden = fide._espanoles_primero([{"fed": "FRA"}, {"fed": "ESP"}, {"fed": "GER"}, {"fed": "ESP"}])
     assert [p["fed"] for p in orden] == ["ESP", "ESP", "FRA", "GER"]
 
@@ -705,14 +709,18 @@ def test_publicar_github_un_solo_commit_con_arbol(monkeypatch):
             return {"object": {"sha": "head1"}}
         if method == "GET" and path == "/repos/ebanoajedrez/torneos/git/commits/head1":
             return {"tree": {"sha": "tree1"}}
+        if method == "POST" and path == "/repos/ebanoajedrez/torneos/git/blobs":
+            assert data["encoding"] == "base64"
+            return {"sha": "blob-binario"}
         if method == "POST" and path == "/repos/ebanoajedrez/torneos/git/trees":
             assert data["base_tree"] == "tree1"
             rutas = sorted(e["path"] for e in data["tree"])
             assert rutas == ["docs/abc/estilo.css", "docs/abc/index.html"]
-            # el binario va en base64, el texto en utf-8
             por_ruta = {e["path"]: e for e in data["tree"]}
             assert por_ruta["docs/abc/index.html"]["content"].startswith("<!doctype")
-            assert por_ruta["docs/abc/estilo.css"].get("encoding") == "base64"
+            # el binario va como blob (sha), nunca como content utf-8 corrupto
+            assert por_ruta["docs/abc/estilo.css"]["sha"] == "blob-binario"
+            assert "content" not in por_ruta["docs/abc/estilo.css"]
             return {"sha": "tree2"}
         if method == "POST" and path == "/repos/ebanoajedrez/torneos/git/commits":
             assert data["tree"] == "tree2" and data["parents"] == ["head1"]
@@ -730,3 +738,31 @@ def test_publicar_github_un_solo_commit_con_arbol(monkeypatch):
     assert url == "https://ebanoajedrez.github.io/torneos/abc/"
     assert not any(m == "PUT" for m, _ in llamadas)          # nada de fichero a fichero
     assert ("POST", "/repos/ebanoajedrez/torneos/git/commits") in llamadas
+
+
+def test_descripcion_publica_y_enlace_de_inscripcion(client):
+    tid = _crear_torneo(client, "suizo", "3")
+    _add_player(client, tid, "UNO, Jugador", "1900")
+    token = db.get_tournament(tid)["token"]
+    desc = "Bases: 7 rondas a 10+5.\nInscripción gratuita para socios."
+    r = client.post(f"/admin/torneo/{tid}/editar", data={
+        "name": "Torneo de Prueba", "description": desc, "reg_url": "clubebano.com/inscripcion",
+        "tb1": "BH-C1", "tb2": "BH", "tb3": "SB", "tb4": "DE"})
+    assert r.status_code == 200
+    t = db.get_tournament(tid)
+    assert t["description"] == desc
+    assert t["reg_url"] == "https://clubebano.com/inscripcion"   # se añade https:// si falta
+    # portada pública: descripción y botón de inscripción
+    home = client.get(f"/p/{token}").text
+    assert "Inscripción gratuita para socios." in home
+    assert 'href="https://clubebano.com/inscripcion"' in home and "Enlace de inscripción" in home
+    # lista pública de inscritos y panel del torneo
+    assert 'href="https://clubebano.com/inscripcion"' in client.get(f"/p/{token}/jugadores").text
+    panel = client.get(f"/admin/torneo/{tid}").text
+    assert 'href="https://clubebano.com/inscripcion"' in panel and "Inscripción gratuita" in panel
+    # formulario de editar con los campos
+    ed = client.get(f"/admin/torneo/{tid}/editar").text
+    assert 'name="description"' in ed and 'name="reg_url"' in ed
+    # enlace inválido (sin dominio) se ignora
+    client.post(f"/admin/torneo/{tid}/editar", data={"name": "Torneo de Prueba", "reg_url": "solo palabras"})
+    assert db.get_tournament(tid)["reg_url"] == ""

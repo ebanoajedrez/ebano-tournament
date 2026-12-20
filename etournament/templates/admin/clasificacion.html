@@ -59,7 +59,7 @@
       {% for r in rows %}
         <tr>
           <td class="num pos">{{ r.position }}</td>
-          <td>{% if r.entry.title %}<span class="badge gold">{{ r.entry.title }}</span> {% endif %}<span title="{{ r.entry.fed or 'FIDE' }}">{{ bandera(r.entry.fed) }}</span> <b>{{ r.entry.name }}</b>
+          <td>{% if r.entry.title %}<span class="badge gold">{{ r.entry.title }}</span> {% endif %}<span title="{{ r.entry.fed or 'FIDE' }}">{{ bandera(r.entry.fed)|safe }}</span> <b>{{ r.entry.name }}</b>
             <div class="small muted">Nº {{ r.entry.tpn }} · Elo {{ r.entry.rating or '—' }}{% if r.entry.club %} · {{ r.entry.club }}{% endif %}</div>
           </td>
           <td>{{ r.entry.club or '—' }}</td>
