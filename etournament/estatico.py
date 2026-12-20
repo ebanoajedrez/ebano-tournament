@@ -66,6 +66,14 @@ _JS_TEMA = r"""<script>
     pinta();
   });
   pinta();
+  // desplegable de clasificación (copia estática): navega a la página de esa categoría
+  document.querySelectorAll('select[name="cat"]').forEach(function (sel) {
+    sel.addEventListener('change', function () {
+      var v = sel.value;
+      location.href = (v === 'todos' || !v) ? 'clasificacion.html'
+        : 'clasificacion-' + v.replace(/[^A-Za-z0-9_-]/g, '_') + '.html';
+    });
+  });
   // lupa: filtrar filas
   function norm(s) { return (s || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
   document.querySelectorAll('input[data-filtra]').forEach(function (inp) {

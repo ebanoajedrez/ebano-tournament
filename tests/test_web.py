@@ -442,6 +442,7 @@ def test_exportar_estatico_y_url_permanente(client):
     cat_pages = [k for k in files if k.startswith("clasificacion-") and k != "clasificacion.html"]
     assert cat_pages, sorted(files)
     assert "clasificacion-" in files["clasificacion.html"].decode("utf-8")
+    assert "select[name=\"cat\"]" in files["clasificacion.html"].decode("utf-8")  # desplegable navega en estático
     assert "Jugadores inscritos" in files["index.html"].decode("utf-8")
     assert "Clasificación por categorías" not in files["index.html"].decode("utf-8")
     assert "Clasificación por categorías" in files["clasificacion.html"].decode("utf-8")

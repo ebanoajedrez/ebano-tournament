@@ -170,6 +170,11 @@ la tabla de cada ronda lleva columnas **Pts** junto a Blancas y Negras. En la ro
 - La **clasificación por categorías** (podios de cada categoría activada) está ahora al final de la página
   **Clasificación**, cuando se ve la general; con «Ver completa» se abre la de esa categoría.
 
+## 2 duodevicies. Desplegable de clasificación en la copia permanente
+- En la copia estática de GitHub Pages el desplegable **«Clasificación de:»** ya funciona: al elegir una
+  categoría navega a su página (`clasificacion-sub-16.html`, `clasificacion-sub-2000.html`…), y
+  «Todos los jugadores» vuelve a la general. (Antes el desplegable solo funcionaba en la versión en vivo.)
+
 ## 3. Emparejar y pasar resultados
 - *Emparejar ronda N* (botón dorado). El suizo usa bbpPairings (holandés FIDE 2026); la liga genera su calendario Berger con colores equilibrados.
 - En la ronda: introducir resultados (1-0, 0-1, ½-½, 1-0/0-1 por incomparecencia) y **Guardar resultados**.
