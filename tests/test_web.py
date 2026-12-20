@@ -523,10 +523,17 @@ def test_clasificaciones_por_categoria_activadas_y_acumulativas(client):
     assert "sub-16" in en and "femenino" in en and "sub-2000" in en and "2200+" not in en
 
     client.post(f"/admin/torneo/{tid}/emparejar")
+    # la portada lleva la lista de jugadores (vista previa) y no la clasificación por categorías
     r = client.get(f"/p/{token}")
-    assert r.status_code == 200 and "Clasificación por categorías" in r.text
-    assert "Sub-14" in r.text and "Sub-16" in r.text and "Sub-18" in r.text
-    assert "Veteranos +65" not in r.text and "Elo 2200 o más" not in r.text
+    assert r.status_code == 200 and "Clasificación por categorías" not in r.text
+    assert "Jugadores inscritos" in r.text and "Lista completa" in r.text
+    assert "ADULTA, Cuatro" in r.text and "SUB12, Uno" in r.text
+    # la clasificación por categorías vive ahora en la página de Clasificación
+    cl = client.get(f"/p/{token}/clasificacion")
+    assert cl.status_code == 200 and "Clasificación por categorías" in cl.text
+    assert "Sub-14" in cl.text and "Sub-16" in cl.text and "Sub-18" in cl.text
+    assert "Elo 2200 o más" not in cl.text          # categoría no activada: ni en el desplegable
+    assert cl.text.count("Veteranos +65") == 1      # activada pero sin veteranos: solo la opción del desplegable, sin podio
 
     # acumulativa: el sub-12 (12 años) también sale en la clasificación sub-16
     r = client.get(f"/p/{token}/clasificacion?cat=sub-16")

@@ -1182,6 +1182,29 @@ def _pub_ctx(request: Request, token: str):
     return t, entries
 
 
+def _cat_tops(t: dict, entries: list[dict], pairings: list[dict],
+              standings: list[dict] | None = None) -> list[dict]:
+    """Podios (3 primeros) de cada categoría activada (se muestran en la página de Clasificación)."""
+    cur = int(t.get("current_round") or 0)
+    if standings is None:
+        standings = tiebreaks.compute_standings(t, entries, pairings, db.tournament_tiebreaks(t))
+    if cur <= 0 or not standings:
+        return []
+    season = _season(t)
+    custom = categories.load_custom(t["id"])
+    enabled = categories.load_enabled(t["id"])
+    out = []
+    for f in categories.filters_all(custom, enabled):
+        if f["slug"] == "absoluto":
+            continue
+        filtradas = [r for r in standings if categories.matches(r["entry"], f["slug"], season, custom)]
+        if filtradas:
+            out.append({"slug": f["slug"], "label": f["label"], "group": f["group"],
+                        "rows": [{"position": i + 1, "entry": r["entry"], "score": r["score"]}
+                                 for i, r in enumerate(filtradas[:3])]})
+    return out
+
+
 @app.get("/p/{token}", response_class=HTMLResponse)
 def pub_home(request: Request, token: str):
     t = db.get_tournament_by_token(token)
@@ -1193,26 +1216,15 @@ def pub_home(request: Request, token: str):
     standings = tiebreaks.compute_standings(t, entries, pairings, tbs)
     status, next_round = _status(t, entries)
     cur = int(t.get("current_round") or 0)
-    # clasificación por categorías activadas (sub-8 … sub-18, veteranos, femenino, Elo y propias).
-    # Son acumulativas: un sub-12 también entra en la clasificación sub-14, sub-16 y sub-18.
+    # vista previa de la lista de jugadores (por Elo); la lista completa está en /jugadores
     season = _season(t)
-    custom = categories.load_custom(t["id"])
-    enabled = categories.load_enabled(t["id"])
-    cat_tops = []
-    if cur > 0 and standings:
-        for f in categories.filters_all(custom, enabled):
-            if f["slug"] == "absoluto":
-                continue
-            filtradas = [r for r in standings
-                         if categories.matches(r["entry"], f["slug"], season, custom)]
-            if filtradas:
-                cat_tops.append({"slug": f["slug"], "label": f["label"], "group": f["group"],
-                                 "rows": [{"position": i + 1, "entry": r["entry"], "score": r["score"]}
-                                          for i, r in enumerate(filtradas[:3])]})
+    for e in entries:
+        e["labels"] = categories.labels(e, season)
+    jugadores_top = sorted(entries, key=lambda e: (-(e.get("rating") or 0), db.normalize(e["name"])))
     return templates.TemplateResponse(request, "public/home.html", {
         "t": t, "entries": entries, "top": standings[:5], "status": status, "cur": cur,
         "next_round": next_round, "total_entries": len(entries), "app_name": APP_NAME,
-        "cat_tops": cat_tops,
+        "jugadores_top": jugadores_top[:10],
         "last_complete": (cur > 0 and db.round_complete(t["id"], cur)),
     })
 
@@ -1230,8 +1242,12 @@ def pub_clasificacion(request: Request, token: str, cat: str = "todos", hasta: i
     tbs = db.tournament_tiebreaks(t)
     custom = categories.load_custom(t["id"])
     rows = tiebreaks.compute_standings(t, entries, pairings, tbs, cat or "todos", custom=custom)
+    cat_tops = []
+    if (cat or "todos") == "todos":
+        cat_tops = _cat_tops(t, entries, pairings, rows)
     return templates.TemplateResponse(request, "public/clasificacion.html", {
         "t": t, "rows": rows, "tbs": tbs, "tb_labels": tiebreaks.TIEBREAK_LABELS,
+        "cat_tops": cat_tops,
         "filter_groups": tiebreaks.filter_groups(custom, categories.load_enabled(t["id"])), "cat": cat or "todos",
         "cat_label": categories.filter_label(cat or "todos", custom), "app_name": APP_NAME,
         "entries": entries, "cur": cur, "hasta": hasta if hasta and hasta < cur else 0,

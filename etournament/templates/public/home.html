@@ -80,33 +80,38 @@
   </div>
 </div>
 
-{% if cat_tops %}
 <div class="card">
-  <h2 style="margin-top:0">Clasificación por categorías</h2>
-  <p class="muted small">Un jugador entra en todas las categorías que le correspondan: un sub-12 también cuenta en sub-14, sub-16 y sub-18.</p>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px">
-    {% for g in cat_tops %}
-    <div class="card tight" style="margin:0">
-      <div class="row between" style="margin-bottom:4px">
-        <b>{{ g.label }}</b>
-        <a class="small" href="/p/{{ t.token }}/clasificacion?cat={{ g.slug }}">Ver completa</a>
-      </div>
-      <table class="compact">
-        <tbody>
-        {% for r in g.rows %}
-          <tr>
-            <td class="num pos {{ 'first' if r.position == 1 else '' }}">{{ r.position }}</td>
-            <td>{% if r.entry.title %}<span class="badge gold">{{ r.entry.title }}</span> {% endif %}<span title="{{ r.entry.fed or 'FIDE' }}">{{ bandera(r.entry.fed)|safe }}</span> <a href="/p/{{ t.token }}/jugador/{{ r.entry.id }}"><b>{{ r.entry.name }}</b></a></td>
-            <td class="num score">{{ '%.1f'|format(r.score) }}</td>
-          </tr>
-        {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% endfor %}
+  <div class="row between">
+    <h2 style="margin:0">Jugadores inscritos ({{ total_entries }})</h2>
+    <a class="btn small primary" href="/p/{{ t.token }}/jugadores">Lista completa</a>
   </div>
+  {% if jugadores_top %}
+  <div class="table-wrap" style="margin-top:8px">
+    <table class="compact">
+      <thead><tr><th class="num">Nº</th><th>Jugador</th><th class="num">Elo</th><th>Club</th><th>Categoría</th></tr></thead>
+      <tbody>
+      {% for e in jugadores_top %}
+        <tr>
+          <td class="num">{{ e.tpn }}</td>
+          <td>{% if e.title %}<span class="badge gold">{{ e.title }}</span> {% endif %}<span title="{{ e.fed or 'FIDE' }}">{{ bandera(e.fed)|safe }}</span> <a href="/p/{{ t.token }}/jugador/{{ e.id }}"><b>{{ e.name }}</b></a></td>
+          <td class="num">{{ e.rating if e.rating else '—' }}</td>
+          <td>{{ e.club or '—' }}</td>
+          <td class="small">{{ e.labels|join(' · ') or '—' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if total_entries > jugadores_top|length %}
+  <p class="muted small" style="margin:8px 0 0">Se muestran los {{ jugadores_top|length }} primeros por Elo.
+    <a href="/p/{{ t.token }}/jugadores">Ver la lista completa ({{ total_entries }} jugadores)</a></p>
+  {% else %}
+  <div class="row" style="margin-top:8px"><a class="btn small primary" href="/p/{{ t.token }}/jugadores">Ver lista completa de jugadores</a></div>
+  {% endif %}
+  {% else %}
+  <p class="muted">Todavía no hay jugadores inscritos.</p>
+  {% endif %}
 </div>
-{% endif %}
 
 <div class="card tight">
   <div class="row between">

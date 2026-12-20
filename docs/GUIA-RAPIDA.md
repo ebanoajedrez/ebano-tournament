@@ -163,6 +163,13 @@ la tabla de cada ronda lleva columnas **Pts** junto a Blancas y Negras. En la ro
 - Casilla **«Acceder a podios de categorías superiores»** (marcada por defecto): un sub-12 entra también en los
   podios sub-14/16/18 y un 1600 en sub-1800 y sub-2000. Si se desmarca, cada jugador sale solo en su categoría.
 
+## 2 septendecies. Portada pública: lista de jugadores y categorías en Clasificación
+- En la **portada pública** (y en la copia permanente de GitHub Pages) se ha quitado el bloque de
+  «Clasificación por categorías» y en su lugar va una tarjeta **«Jugadores inscritos»** con los 10 primeros
+  por Elo (título, bandera, nombre, Elo, club y categoría) y el enlace a la **lista completa**.
+- La **clasificación por categorías** (podios de cada categoría activada) está ahora al final de la página
+  **Clasificación**, cuando se ve la general; con «Ver completa» se abre la de esa categoría.
+
 ## 3. Emparejar y pasar resultados
 - *Emparejar ronda N* (botón dorado). El suizo usa bbpPairings (holandés FIDE 2026); la liga genera su calendario Berger con colores equilibrados.
 - En la ronda: introducir resultados (1-0, 0-1, ½-½, 1-0/0-1 por incomparecencia) y **Guardar resultados**.
