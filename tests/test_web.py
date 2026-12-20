@@ -448,6 +448,8 @@ def test_exportar_estatico_y_url_permanente(client):
             assert '/static/app.css' not in html
     idx = files["index.html"].decode("utf-8")
     assert 'href="clasificacion.html"' in idx and "refresh" in idx
+    # la copia estática lleva su propio script de tema (modo claro/oscuro y colores)
+    assert "et_modo" in idx and "et_color" in idx and "modo-btn" in idx
     assert any(n.startswith("jugador-") for n in files)
     assert estatico.url_permanente("ebanoajedrez/torneos", "abc123") == "https://ebanoajedrez.github.io/torneos/abc123/"
     # página de publicar con la sección del enlace permanente
@@ -803,3 +805,21 @@ def test_anio_en_campo_elo_se_corrige(client):
     db.update_entry(es["ADULTO, Dos"]["id"], rating=2005)
     e = db.get_entry(es["ADULTO, Dos"]["id"])
     assert e["rating"] == 2005 and e["birth_year"] == 1985
+
+
+def test_columna_anio_en_listas_de_jugadores(client):
+    tid = _crear_torneo(client, "suizo", "2")
+    _add_player(client, tid, "JOVEN, Ana", "1850", birth_year="2012")
+    _add_player(client, tid, "MAYOR, Luis", "1900")
+    token = db.get_tournament(tid)["token"]
+    for url in (f"/admin/torneo/{tid}/jugadores", f"/p/{token}/jugadores"):
+        html = client.get(url).text
+        assert 'title="Año de nacimiento">Año</th>' in html, url
+        assert '<td class="num">2012</td>' in html, url
+    # también en el PDF (inscritos con columna Año)
+    pdf = client.get(f"/admin/torneo/{tid}/pdf").content
+    assert pdf[:5] == b"%PDF-"
+    # y el año entra en la búsqueda con la lupa
+    pub = client.get(f"/p/{token}/jugadores").text
+    i = pub.index('data-buscar="JOVEN, Ana')
+    assert "2012" in pub[i:i + 140]

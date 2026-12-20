@@ -41,6 +41,35 @@ def url_permanente(repo: str, token: str) -> str:
     return f"https://{owner.strip().lower()}.github.io/{name.strip()}/{token}/"
 
 
+_JS_TEMA = """<script>
+(function () {
+  var root = document.documentElement;
+  var sel = document.getElementById('color-sel');
+  var btn = document.getElementById('modo-btn');
+  function pinta() {
+    var m = root.getAttribute('data-modo') || 'claro';
+    var c = root.getAttribute('data-color') || 'verde';
+    if (sel) sel.value = c;
+    if (btn) {
+      btn.textContent = (m === 'oscuro' ? String.fromCodePoint(0x1F319) : String.fromCodePoint(0x2600, 0xFE0F));
+      btn.title = (m === 'oscuro' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+    }
+  }
+  if (sel) sel.addEventListener('change', function () {
+    root.setAttribute('data-color', sel.value);
+    try { localStorage.setItem('et_color', sel.value); } catch (e) {}
+  });
+  if (btn) btn.addEventListener('click', function () {
+    var m = (root.getAttribute('data-modo') || 'claro') === 'oscuro' ? 'claro' : 'oscuro';
+    root.setAttribute('data-modo', m);
+    try { localStorage.setItem('et_modo', m); } catch (e) {}
+    pinta();
+  });
+  pinta();
+})();
+</script>"""
+
+
 def _reescribir(html: str, token: str, cuando: str, version: str = "") -> str:
     """Convierte los enlaces /p/<token>/... en ficheros relativos para la copia estática."""
     tk = re.escape(token)
@@ -61,6 +90,7 @@ def _reescribir(html: str, token: str, cuando: str, version: str = "") -> str:
         "Se refresca sola cada minuto; los filtros por categoría solo funcionan en la versión en vivo.</div>"
     )
     html = re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + aviso, html, count=1)
+    html = html.replace("</body>", _JS_TEMA + "\n</body>", 1)
     return html
 
 

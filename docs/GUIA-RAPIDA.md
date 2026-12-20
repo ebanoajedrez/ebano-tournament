@@ -100,6 +100,12 @@ Si al importar un fichero (o pegar filas) un **año de nacimiento** acaba en un 
 Elo 0, rápido 0 y blitz con un año), la app lo detecta, lo devuelve a «Año de nacimiento» y deja ese Elo en 0.
 Sin Elo se muestra «—» (sin puntos), nunca «0». Un Elo real de cuatro cifras no se toca si ya hay año.
 
+## 2 decies. Tema en la copia de GitHub Pages y columna Año
+- La copia estática de GitHub Pages lleva su propio script de tema: **modo claro/oscuro** (☀️/🌙) y los cuatro
+  colores (Verde, Azul, Vino, Grafito) funcionan también en el enlace permanente y se recuerdan en el navegador.
+- Las listas de jugadores (admin y pública) y el PDF llevan una columna **Año** (año de nacimiento; «—» si falta),
+  y la lupa también encuentra por año.
+
 ## 3. Emparejar y pasar resultados
 - *Emparejar ronda N* (botón dorado). El suizo usa bbpPairings (holandés FIDE 2026); la liga genera su calendario Berger con colores equilibrados.
 - En la ronda: introducir resultados (1-0, 0-1, ½-½, 1-0/0-1 por incomparecencia) y **Guardar resultados**.

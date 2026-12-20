@@ -135,8 +135,10 @@ def generar_pdf(t: dict, entries: list[dict], pairings: list[dict], qr_url: str,
     filas = []
     for e in entries:
         nom = (f"{e.get('title')} " if e.get("title") else "") + (e.get("name") or "")
-        filas.append([e.get("tpn") or "", nom, e.get("rating") or "—", e.get("club") or ""])
-    _tabla(pdf, ["Nº", "Jugador", "Elo", "Club"], [12, 104, 16, 50], filas, ["C", "L", "C", "L"])
+        filas.append([e.get("tpn") or "", nom, e.get("rating") or "—",
+                      e.get("birth_year") or "—", e.get("club") or ""])
+    _tabla(pdf, ["Nº", "Jugador", "Elo", "Año", "Club"], [10, 92, 14, 12, 54], filas,
+           ["C", "L", "C", "C", "L"])
 
     # ---------------- clasificación (si hay rondas)
     if standings:
