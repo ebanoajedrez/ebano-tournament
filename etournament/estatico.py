@@ -22,6 +22,10 @@ from datetime import datetime
 from . import db
 
 
+# Serializa las publicaciones: dos subidas a la vez (automática + manual) se pisan y GitHub da 409.
+_PUB_LOCK = threading.RLock()
+
+
 def config() -> dict:
     return {
         "repo": db.get_setting("gh_repo"),
@@ -155,6 +159,35 @@ def _asegurar_repo(repo: str, headers: dict) -> dict:
             "Créalo público en github.com/new o corrige el nombre.") from None
 
 
+def _publicar_arbol(files: dict[str, bytes], repo: str, headers: dict, token: str, branch: str) -> bool:
+    """Sube todos los ficheros en UN solo commit con la API de árboles de Git (~5 llamadas).
+    Devuelve False si GitHub no lo acepta, para caer al método fichero a fichero."""
+    try:
+        ref = _api("GET", f"/repos/{repo}/git/ref/heads/{branch}", headers)
+        head_sha = ref["object"]["sha"]
+        commit = _api("GET", f"/repos/{repo}/git/commits/{head_sha}", headers)
+        base_tree = commit["tree"]["sha"]
+        tree = []
+        for name, content in files.items():
+            entry = {"path": f"docs/{token}/{name}", "mode": "100644", "type": "blob"}
+            try:
+                entry["content"] = content.decode("utf-8")
+            except UnicodeDecodeError:
+                entry["content"] = base64.b64encode(content).decode("ascii")
+                entry["encoding"] = "base64"
+            tree.append(entry)
+        nueva = _api("POST", f"/repos/{repo}/git/trees", headers,
+                     {"base_tree": base_tree, "tree": tree})
+        nuevo = _api("POST", f"/repos/{repo}/git/commits", headers,
+                     {"message": f"EbanoTournament: publicar torneo {token}",
+                      "tree": nueva["sha"], "parents": [head_sha]})
+        _api("PATCH", f"/repos/{repo}/git/refs/heads/{branch}", headers,
+             {"sha": nuevo["sha"], "force": False})
+        return True
+    except Exception:
+        return False
+
+
 def publicar_github(files: dict[str, bytes], repo: str, gh_token: str, token: str, branch: str | None = None) -> str:
     """Sube los ficheros a docs/<token>/ del repositorio y activa GitHub Pages si hace falta."""
     headers = _cabeceras(gh_token)
@@ -165,21 +198,33 @@ def publicar_github(files: dict[str, bytes], repo: str, gh_token: str, token: st
         repo = repo[:-4]
     info = _asegurar_repo(repo, headers)
     branch = branch or info.get("default_branch") or "main"
+    if _publicar_arbol(files, repo, headers, token, branch):
+        files = {}  # ya subido en un único commit
     for name, content in files.items():
         path = f"docs/{token}/{name}"
+        b64 = base64.b64encode(content).decode("ascii")
         body = {
             "message": f"EbanoTournament: {token}/{name}",
-            "content": base64.b64encode(content).decode("ascii"),
+            "content": b64,
             "branch": branch,
         }
-        try:
-            cur = _api("GET", f"/repos/{repo}/contents/{path}?ref={branch}", headers)
-            if cur.get("sha"):
-                body["sha"] = cur["sha"]
-        except RuntimeError as e:
-            if "404" not in str(e):
+        for intento in range(3):
+            try:
+                cur = _api("GET", f"/repos/{repo}/contents/{path}?ref={branch}", headers)
+                if cur.get("sha"):
+                    body["sha"] = cur["sha"]
+                if (cur.get("content") or "").replace("\n", "") == b64:
+                    break  # el archivo ya es idéntico: no hace falta subirlo
+            except RuntimeError as e:
+                if "404" not in str(e):
+                    raise
+            try:
+                _api("PUT", f"/repos/{repo}/contents/{path}", headers, body)
+                break
+            except RuntimeError as e:
+                if "409" in str(e) and intento < 2:
+                    continue  # lo cambiaron a la vez: reintentar con el sha nuevo
                 raise
-        _api("PUT", f"/repos/{repo}/contents/{path}", headers, body)
     # activar Pages (rama principal, carpeta /docs) si no lo está
     try:
         _api("GET", f"/repos/{repo}/pages", headers)
@@ -198,6 +243,11 @@ def publicar_github(files: dict[str, bytes], repo: str, gh_token: str, token: st
 
 def publicar_torneo(tid: int, base_url: str) -> tuple[bool, str]:
     """Exporta y publica el torneo con la configuración guardada. (ok, url o error)."""
+    with _PUB_LOCK:
+        return _publicar_torneo(tid, base_url)
+
+
+def _publicar_torneo(tid: int, base_url: str) -> tuple[bool, str]:
     t = db.get_tournament(tid)
     if not t:
         return False, "Torneo no encontrado."

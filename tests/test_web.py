@@ -641,3 +641,92 @@ def test_eliminar_jugador_duplicado_o_tardio(client):
     # se puede seguir emparejando la ronda 2 sin huecos de dorsales
     r = client.post(f"/admin/torneo/{tid}/emparejar")
     assert r.status_code == 200
+
+
+def test_publicar_github_reintenta_409_y_omite_identicos(monkeypatch):
+    from etournament import estatico
+
+    estado = {"sha": "viejo", "puts": 0, "gets": 0, "fallos_409": 1}
+
+    def fake_api(method, path, headers, data=None):
+        if method == "GET" and path == "/repos/ebanoajedrez/torneos":
+            return {"default_branch": "main"}
+        if method == "GET" and "/contents/" in path:
+            estado["gets"] += 1
+            return {"sha": estado["sha"], "content": ""}
+        if method == "PUT":
+            estado["puts"] += 1
+            if estado["fallos_409"] > 0:
+                estado["fallos_409"] -= 1
+                estado["sha"] = "nuevo"
+                raise RuntimeError("GitHub (409): is at viejo but expected otro")
+            return {"content": {}}
+        if path.endswith("/pages"):
+            if method == "GET":
+                raise RuntimeError("GitHub (404): Not Found")
+            return {}
+        return {}
+
+    monkeypatch.setattr(estatico, "_api", fake_api)
+    url = estatico.publicar_github({"index.html": b"<html/>"}, "ebanoajedrez/torneos", "ghp_" + "x" * 36, "abc")
+    assert url == "https://ebanoajedrez.github.io/torneos/abc/"
+    assert estado["puts"] == 2          # primer intento 409, segundo correcto
+    assert estado["gets"] >= 2          # releyó el sha nuevo
+
+    # si el archivo remoto ya es idéntico, no se vuelve a subir
+    import base64 as _b64
+    contenido = _b64.b64encode(b"<html/>").decode()
+
+    def fake_api_igual(method, path, headers, data=None):
+        if method == "GET" and path == "/repos/ebanoajedrez/torneos":
+            return {"default_branch": "main"}
+        if method == "GET" and "/contents/" in path:
+            return {"sha": "x", "content": contenido}
+        if method == "PUT":
+            raise AssertionError("no debería subir un archivo idéntico")
+        if path.endswith("/pages"):
+            return {} if method == "GET" else {}
+        return {}
+
+    monkeypatch.setattr(estatico, "_api", fake_api_igual)
+    estatico.publicar_github({"index.html": b"<html/>"}, "ebanoajedrez/torneos", "ghp_" + "x" * 36, "abc")
+
+
+def test_publicar_github_un_solo_commit_con_arbol(monkeypatch):
+    from etournament import estatico
+
+    llamadas = []
+
+    def fake_api(method, path, headers, data=None):
+        llamadas.append((method, path))
+        if method == "GET" and path == "/repos/ebanoajedrez/torneos":
+            return {"default_branch": "main"}
+        if method == "GET" and path == "/repos/ebanoajedrez/torneos/git/ref/heads/main":
+            return {"object": {"sha": "head1"}}
+        if method == "GET" and path == "/repos/ebanoajedrez/torneos/git/commits/head1":
+            return {"tree": {"sha": "tree1"}}
+        if method == "POST" and path == "/repos/ebanoajedrez/torneos/git/trees":
+            assert data["base_tree"] == "tree1"
+            rutas = sorted(e["path"] for e in data["tree"])
+            assert rutas == ["docs/abc/estilo.css", "docs/abc/index.html"]
+            # el binario va en base64, el texto en utf-8
+            por_ruta = {e["path"]: e for e in data["tree"]}
+            assert por_ruta["docs/abc/index.html"]["content"].startswith("<!doctype")
+            assert por_ruta["docs/abc/estilo.css"].get("encoding") == "base64"
+            return {"sha": "tree2"}
+        if method == "POST" and path == "/repos/ebanoajedrez/torneos/git/commits":
+            assert data["tree"] == "tree2" and data["parents"] == ["head1"]
+            return {"sha": "commit2"}
+        if method == "PATCH" and path == "/repos/ebanoajedrez/torneos/git/refs/heads/main":
+            assert data["sha"] == "commit2"
+            return {}
+        if path.endswith("/pages"):
+            return {} if method == "GET" else {}
+        raise AssertionError(f"llamada inesperada {method} {path}")
+
+    monkeypatch.setattr(estatico, "_api", fake_api)
+    files = {"index.html": b"<!doctype html><h1>Hola</h1>", "estilo.css": b"\xff\xfe\x00binario"}
+    url = estatico.publicar_github(files, "ebanoajedrez/torneos", "ghp_" + "x" * 36, "abc")
+    assert url == "https://ebanoajedrez.github.io/torneos/abc/"
+    assert not any(m == "PUT" for m, _ in llamadas)          # nada de fichero a fichero
+    assert ("POST", "/repos/ebanoajedrez/torneos/git/commits") in llamadas
