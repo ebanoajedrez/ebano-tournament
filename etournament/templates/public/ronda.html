@@ -44,10 +44,12 @@
         <tr data-buscar="{{ row.white.name }} {{ row.black.name }}">
           <td class="center"><b>{{ row.board }}</b></td>
           <td><a href="/p/{{ t.token }}/jugador/{{ row.white.id }}"><b>{{ row.white.name }}</b></a>{% if row.white.title %} <span class="badge gold">{{ row.white.title }}</span>{% endif %}
+            <span class="badge" title="Puntos antes de esta ronda">{{ '%.1f'|format(row.w_pts or 0) }}</span>
             <span class="small muted">{{ row.white.rating or '' }}</span></td>
           <td class="center result {% if row.p.result == '1-0' %}res-win{% endif %}{% if row.p.result == '0-1' %}res-loss{% endif %}">
             {{ row.result_txt if row.p.result else '—' }}</td>
           <td><a href="/p/{{ t.token }}/jugador/{{ row.black.id }}"><b>{{ row.black.name }}</b></a>{% if row.black.title %} <span class="badge gold">{{ row.black.title }}</span>{% endif %}
+            <span class="badge" title="Puntos antes de esta ronda">{{ '%.1f'|format(row.b_pts or 0) }}</span>
             <span class="small muted">{{ row.black.rating or '' }}</span></td>
         </tr>
         {% endif %}

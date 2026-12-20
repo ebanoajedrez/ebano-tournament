@@ -136,6 +136,11 @@ Sin Elo se muestra «—» (sin puntos), nunca «0». Un Elo real de cuatro cifr
   sale como **Absoluto**; los demás solo con su(s) categoría(s). «Sin Elo» ya no se mezcla en la categoría
   (el Elo vacío se sigue viendo como «—»).
 
+## 2 quaterdecies. Puntos antes de la ronda en los emparejamientos
+En los emparejamientos (ronda de administración, ronda pública y próxima ronda) cada jugador lleva una
+etiqueta con los **puntos que tenía antes de esa ronda** (p. ej. `1.0`), con el resultado en medio. En el PDF,
+la tabla de cada ronda lleva columnas **Pts** junto a Blancas y Negras. En la ronda 1 todos salen con 0.0.
+
 ## 3. Emparejar y pasar resultados
 - *Emparejar ronda N* (botón dorado). El suizo usa bbpPairings (holandés FIDE 2026); la liga genera su calendario Berger con colores equilibrados.
 - En la ronda: introducir resultados (1-0, 0-1, ½-½, 1-0/0-1 por incomparecencia) y **Guardar resultados**.

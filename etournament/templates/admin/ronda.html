@@ -61,6 +61,7 @@
             <td class="center">{{ row.p.board }}</td>
             <td>
               <b>{{ row.white.name if row.white else '—' }}</b>{% if row.white and row.white.title %} <span class="badge gold">{{ row.white.title }}</span>{% endif %}
+              <span class="badge" title="Puntos antes de esta ronda">{{ '%.1f'|format(row.w_pts or 0) }}</span>
               <div class="small muted">{{ row.white.club if row.white and row.white.club else '' }} {{ row.white.rating if row.white and row.white.rating else '' }}</div>
             </td>
             <td class="center">
@@ -73,6 +74,7 @@
             </td>
             <td>
               <b>{{ row.black.name if row.black else '—' }}</b>{% if row.black and row.black.title %} <span class="badge gold">{{ row.black.title }}</span>{% endif %}
+              <span class="badge" title="Puntos antes de esta ronda">{{ '%.1f'|format(row.b_pts or 0) }}</span>
               <div class="small muted">{{ row.black.club if row.black and row.black.club else '' }} {{ row.black.rating if row.black and row.black.rating else '' }}</div>
             </td>
           </tr>

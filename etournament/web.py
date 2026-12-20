@@ -131,6 +131,20 @@ def _url_limpia(raw: str) -> str:
     return ("https://" + u)[:500]
 
 
+def _puntos_antes(t: dict, entries: list[dict], pairings: list[dict], ronda: int) -> dict[int, float]:
+    """Puntos que llevaba cada jugador antes de empezar la ronda indicada (para revisar los emparejamientos)."""
+    if ronda <= 1:
+        return {e["id"]: 0.0 for e in entries}
+    try:
+        recs, _ = tiebreaks.build_records(t, entries, pairings)
+    except Exception:
+        return {e["id"]: 0.0 for e in entries}
+    out: dict[int, float] = {}
+    for eid, rec in recs.items():
+        out[eid] = round(sum(float(x or 0) for r, x in (rec.get("pts") or {}).items() if r < ronda), 2)
+    return out
+
+
 def _no_comparecidos(tid: int, t: dict) -> list[dict]:
     """Jugadores que perdieron por incomparecencia en la última ronda emparejada y siguen activos.
     Sirve para avisar antes de emparejar la siguiente ronda y preguntar si se retiran."""
@@ -838,13 +852,16 @@ def admin_ronda(request: Request, tid: int, n: int):
     emap = {e["id"]: e for e in entries}
     rows = db.list_pairings(tid, n)
     cur = int(t.get("current_round") or 0)
+    pts_map = _puntos_antes(t, entries, db.list_pairings(tid), n)
     view = []
     for p in rows:
         if p["bye_type"]:
             view.append({"p": p, "white": emap.get(p["white_id"]), "black": None,
+                         "w_pts": pts_map.get(p["white_id"], 0.0), "b_pts": None,
                          "bye": BYE_LABELS.get(p["bye_type"], p["bye_type"]), "result": p["result"]})
         else:
             view.append({"p": p, "white": emap.get(p["white_id"]), "black": emap.get(p["black_id"]),
+                         "w_pts": pts_map.get(p["white_id"], 0.0), "b_pts": pts_map.get(p["black_id"], 0.0),
                          "bye": "", "result": p["result"]})
     return templates.TemplateResponse(request, "admin/ronda.html", {
         "t": t, "n": n, "view": view, "entries": entries, "cur": cur,
@@ -1128,14 +1145,17 @@ def pub_ronda(request: Request, token: str, n: int):
     emap = {e["id"]: e for e in entries}
     rows = db.list_pairings(t["id"], n)
     cur = int(t.get("current_round") or 0)
+    pts_map = _puntos_antes(t, entries, db.list_pairings(t["id"]), n)
     view = []
     for p in rows:
         if p["bye_type"]:
             view.append({"board": None, "white": emap.get(p["white_id"]), "black": None,
+                         "w_pts": pts_map.get(p["white_id"], 0.0), "b_pts": None,
                          "result_txt": BYE_LABELS.get(p["bye_type"], p["bye_type"]), "bye": True, "p": p})
         else:
             res = p["result"] or ""
             view.append({"board": p["board"], "white": emap.get(p["white_id"]), "black": emap.get(p["black_id"]),
+                         "w_pts": pts_map.get(p["white_id"], 0.0), "b_pts": pts_map.get(p["black_id"], 0.0),
                          "result_txt": RESULT_LABELS.get(res, "—") if res else "—", "bye": False, "p": p})
     return templates.TemplateResponse(request, "public/ronda.html", {
         "t": t, "n": n, "view": view, "entries": entries, "cur": cur, "emap": emap,
@@ -1164,15 +1184,22 @@ def pub_proximas(request: Request, token: str):
     else:
         next_round = 0
     if next_round:
+        pairings_all = db.list_pairings(t["id"])
+        pts_map = _puntos_antes(t, entries, pairings_all, next_round)
         rows = db.list_pairings(t["id"], next_round)
         for p in rows:
             if p["bye_type"]:
                 next_rows.append({"board": None, "white": emap.get(p["white_id"]), "black": None,
+                                  "w_pts": pts_map.get(p["white_id"], 0.0), "b_pts": None,
                                   "bye_txt": BYE_LABELS.get(p["bye_type"], p["bye_type"]), "bye": True, "p": p})
             else:
+                res = p["result"] or ""
                 next_rows.append({"board": p["board"], "white": emap.get(p["white_id"]),
                                   "black": emap.get(p["black_id"]), "bye_txt": "", "bye": False,
-                                  "result": p["result"] or "", "p": p})
+                                  "w_pts": pts_map.get(p["white_id"], 0.0),
+                                  "b_pts": pts_map.get(p["black_id"], 0.0),
+                                  "result": res, "result_txt": RESULT_LABELS.get(res, "—") if res else "—",
+                                  "p": p})
     rounds_info = [ln.strip() for ln in (t.get("rounds_info") or "").splitlines() if ln.strip()]
     return templates.TemplateResponse(request, "public/proximas.html", {
         "t": t, "next_round": next_round, "next_rows": next_rows, "status": status, "cur": cur,

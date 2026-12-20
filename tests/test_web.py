@@ -905,3 +905,28 @@ def test_incomparecencia_menos_y_aviso_no_comparecidos(client):
     assert estatico.config()["auto"] is True
     db.set_setting("gh_auto", "0")
     assert estatico.config()["auto"] is False
+
+
+def test_puntos_antes_de_la_ronda_en_emparejamientos(client):
+    tid = _crear_torneo(client, "suizo", "3")
+    for i in range(4):
+        _add_player(client, tid, f"J{i+1}, Jugador", str(1900 - 100 * i))
+    client.post(f"/admin/torneo/{tid}/emparejar")
+    rows1 = [p for p in db.list_pairings(tid, 1) if not p["bye_type"]]
+    data = {f"res_{rows1[0]['id']}": "1-0", f"res_{rows1[1]['id']}": "0-1"}
+    client.post(f"/admin/torneo/{tid}/ronda/1/resultados", data=data)
+    client.post(f"/admin/torneo/{tid}/emparejar")
+    token = db.get_tournament(tid)["token"]
+    ganador = db.get_entry(rows1[0]["white_id"])   # ganó en la ronda 1 → lleva 1.0 antes de la ronda 2
+    perdedor = db.get_entry(rows1[0]["black_id"])  # perdió → 0.0
+    for url in (f"/admin/torneo/{tid}/ronda/2", f"/p/{token}/ronda/2", f"/p/{token}/proximas"):
+        html = client.get(url).text
+        assert 'title="Puntos antes de esta ronda">1.0</span>' in html, url
+        assert 'title="Puntos antes de esta ronda">0.0</span>' in html, url
+        i = html.index(f'<b>{ganador["name"]}</b>')
+        assert "1.0" in html[i:i + 220], url
+    # en la ronda 1 todos llevaban 0.0
+    assert 'title="Puntos antes de esta ronda">0.0</span>' in client.get(f"/p/{token}/ronda/1").text
+    # el PDF también lleva las columnas de puntos antes de la ronda
+    pdf = client.get(f"/admin/torneo/{tid}/pdf").content
+    assert pdf[:5] == b"%PDF-"

@@ -9,6 +9,8 @@ import io
 
 from fpdf import FPDF
 
+from . import tiebreaks
+
 RESULT_TXT = {
     "1-0": "1-0",
     "0-1": "0-1",
@@ -94,6 +96,18 @@ def generar_pdf(t: dict, entries: list[dict], pairings: list[dict], qr_url: str,
     standings = standings or []
     nombre = t.get("name") or "Torneo"
     emap = {e["id"]: e for e in entries}
+    try:
+        recs, _ = tiebreaks.build_records(t, entries, pairings)
+    except Exception:
+        recs = {}
+
+    def _pts_antes(eid, rnda) -> str:
+        """Puntos del jugador antes de la ronda indicada (para revisar los emparejamientos)."""
+        rec = recs.get(eid)
+        if not rec:
+            return ""
+        v = sum(float(x or 0) for r, x in (rec.get("pts") or {}).items() if r < rnda)
+        return f"{v:.1f}"
 
     pdf = _PDF(orientation="P", unit="mm", format="A4")
     pdf.pie = nombre
@@ -170,13 +184,15 @@ def generar_pdf(t: dict, entries: list[dict], pairings: list[dict], qr_url: str,
         byes = [p for p in prows if p.get("bye_type")]
         filas = []
         for p in games:
-            w = emap.get(p.get("white_id")) or {}
-            b = emap.get(p.get("black_id")) or {}
+            w_id, b_id = p.get("white_id"), p.get("black_id")
+            w = emap.get(w_id) or {}
+            b = emap.get(b_id) or {}
             res = (p.get("result") or "").strip()
-            filas.append([p.get("board") or "", w.get("name", "") or "—", b.get("name", "") or "—",
+            filas.append([p.get("board") or "", w.get("name", "") or "—", _pts_antes(w_id, n),
+                          b.get("name", "") or "—", _pts_antes(b_id, n),
                           RESULT_TXT.get(res, res) if res else "—"])
-        _tabla(pdf, ["Mesa", "Blancas", "Negras", "Resultado"], [14, 74, 72, 22], filas,
-               ["C", "L", "L", "C"])
+        _tabla(pdf, ["Mesa", "Blancas", "Pts", "Negras", "Pts", "Resultado"],
+               [12, 61, 11, 61, 11, 26], filas, ["C", "L", "C", "L", "C", "C"])
         if byes:
             pdf.ln(4)
             pdf.set_font("Helvetica", "B", 10)
