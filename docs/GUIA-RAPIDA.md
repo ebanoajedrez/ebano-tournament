@@ -106,6 +106,14 @@ Sin Elo se muestra «—» (sin puntos), nunca «0». Un Elo real de cuatro cifr
 - Las listas de jugadores (admin y pública) y el PDF llevan una columna **Año** (año de nacimiento; «—» si falta),
   y la lupa también encuentra por año.
 
+## 2 undecies. Columnas configurables, orden y categorías específicas
+- En las listas de jugadores (administración y pública) hay **⚙ Columnas** para elegir qué columnas ver
+  (por defecto: Jugador, Elo, Año, Club, Categoría; opcionales: Nº, Federación, ID FIDE, Estado…).
+  La elección se recuerda en el navegador. Se **ordena pulsando una cabecera** (Elo, Año, Club, Categoría, Nombre…),
+  con un segundo clic para invertir. También funciona en la copia de GitHub Pages, igual que la lupa y el tema.
+- «Absoluto» ya no se muestra: solo salen las categorías específicas (Sub-8…Sub-18, Veterano +50/+65, Femenino,
+  categorías propias) y tampoco aparece en el desplegable de clasificación (queda «Todos los jugadores»).
+
 ## 3. Emparejar y pasar resultados
 - *Emparejar ronda N* (botón dorado). El suizo usa bbpPairings (holandés FIDE 2026); la liga genera su calendario Berger con colores equilibrados.
 - En la ronda: introducir resultados (1-0, 0-1, ½-½, 1-0/0-1 por incomparecencia) y **Guardar resultados**.

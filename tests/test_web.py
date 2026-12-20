@@ -450,6 +450,7 @@ def test_exportar_estatico_y_url_permanente(client):
     assert 'href="clasificacion.html"' in idx and "refresh" in idx
     # la copia estática lleva su propio script de tema (modo claro/oscuro y colores)
     assert "et_modo" in idx and "et_color" in idx and "modo-btn" in idx
+    assert "et_cols_" in idx and "data-filtra" in idx  # columnas, orden y lupa también en estático
     assert any(n.startswith("jugador-") for n in files)
     assert estatico.url_permanente("ebanoajedrez/torneos", "abc123") == "https://ebanoajedrez.github.io/torneos/abc123/"
     # página de publicar con la sección del enlace permanente
@@ -815,7 +816,7 @@ def test_columna_anio_en_listas_de_jugadores(client):
     for url in (f"/admin/torneo/{tid}/jugadores", f"/p/{token}/jugadores"):
         html = client.get(url).text
         assert 'title="Año de nacimiento">Año</th>' in html, url
-        assert '<td class="num">2012</td>' in html, url
+        assert 'data-col="year" data-sort="2012">2012</td>' in html, url
     # también en el PDF (inscritos con columna Año)
     pdf = client.get(f"/admin/torneo/{tid}/pdf").content
     assert pdf[:5] == b"%PDF-"
@@ -823,3 +824,26 @@ def test_columna_anio_en_listas_de_jugadores(client):
     pub = client.get(f"/p/{token}/jugadores").text
     i = pub.index('data-buscar="JOVEN, Ana')
     assert "2012" in pub[i:i + 140]
+
+
+def test_columnas_configurables_y_sin_absoluto(client):
+    from etournament import categories
+
+    tid = _crear_torneo(client, "suizo", "2")
+    _add_player(client, tid, "ADULTO, Uno", "1900", birth_year="1990")
+    _add_player(client, tid, "NINA, Dos", "1500", birth_year="2014", female="1")
+    token = db.get_tournament(tid)["token"]
+    e = {x["name"]: x for x in db.list_entries(tid)}
+    lbs_nina = categories.labels(e["NINA, Dos"], 2026)
+    assert "Sub-14" in lbs_nina and "Femenino" in lbs_nina and "Absoluto" not in lbs_nina
+    assert "Absoluto" not in categories.labels(e["ADULTO, Uno"], 2026)
+    for url in (f"/admin/torneo/{tid}/jugadores", f"/p/{token}/jugadores"):
+        html = client.get(url).text
+        assert "Absoluto" not in html, url
+        assert 'data-configurable=' in html and 'data-col-toggle="elo"' in html and 'data-col-toggle="cat"' in html
+        assert 'data-sort-click="year"' in html and 'data-col="cat"' in html
+        assert 'data-col="elo" data-sort="1900"' in html
+    # el desplegable de clasificación ya no ofrece «Absoluto»
+    assert "Absoluto" not in client.get(f"/admin/torneo/{tid}/clasificacion").text
+    # la copia estática también lleva las columnas configurables y el script de orden
+    assert "data-configurable" in client.get("/static/app.js").text

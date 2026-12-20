@@ -66,6 +66,68 @@ _JS_TEMA = """<script>
     pinta();
   });
   pinta();
+  // lupa: filtrar filas
+  function norm(s) { return (s || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  document.querySelectorAll('input[data-filtra]').forEach(function (inp) {
+    var tabla = document.querySelector(inp.getAttribute('data-filtra'));
+    if (!tabla) return;
+    var filas = Array.prototype.slice.call(tabla.querySelectorAll('tbody tr'));
+    filas.forEach(function (tr) { tr.setAttribute('data-busq', norm(tr.getAttribute('data-buscar') || tr.textContent)); });
+    var cont = document.getElementById(inp.getAttribute('data-contador') || '');
+    function filtrar() {
+      var toks = norm(inp.value).split(/\s+/).filter(Boolean);
+      var vis = 0;
+      filas.forEach(function (tr) {
+        var ok = toks.every(function (t) { return (tr.getAttribute('data-busq') || '').indexOf(t) >= 0; });
+        tr.style.display = ok ? '' : 'none';
+        if (ok) vis++;
+      });
+      if (cont) cont.textContent = toks.length ? (vis + ' de ' + filas.length + ' jugadores') : '';
+    }
+    inp.addEventListener('input', filtrar);
+  });
+  // columnas configurables y orden al pulsar cabecera
+  document.querySelectorAll('table[data-configurable]').forEach(function (tabla) {
+    var id = tabla.getAttribute('data-configurable');
+    var clave = 'et_cols_' + id;
+    var cfg = {};
+    try { cfg = JSON.parse(localStorage.getItem(clave) || '{}') || {}; } catch (e) { cfg = {}; }
+    function casillas() { return document.querySelectorAll('input[data-col-toggle][data-tabla="' + id + '"]'); }
+    function aplica() {
+      tabla.querySelectorAll('[data-col]').forEach(function (el) {
+        el.style.display = (cfg[el.getAttribute('data-col')] === false) ? 'none' : '';
+      });
+      casillas().forEach(function (ch) { ch.checked = (cfg[ch.getAttribute('data-col-toggle')] !== false); });
+    }
+    casillas().forEach(function (ch) {
+      ch.addEventListener('change', function () {
+        cfg[ch.getAttribute('data-col-toggle')] = ch.checked;
+        try { localStorage.setItem(clave, JSON.stringify(cfg)); } catch (e) {}
+        aplica();
+      });
+    });
+    aplica();
+    var tbody = tabla.querySelector('tbody');
+    tabla.querySelectorAll('th[data-sort-click]').forEach(function (th) {
+      var col = th.getAttribute('data-sort-click');
+      th.style.cursor = 'pointer';
+      th.addEventListener('click', function () {
+        var dir = th.getAttribute('data-dir') === 'asc' ? -1 : 1;
+        var filas = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
+        filas.sort(function (a, b) {
+          var ca = a.querySelector('[data-col="' + col + '"]');
+          var cb = b.querySelector('[data-col="' + col + '"]');
+          var va = ca ? (ca.getAttribute('data-sort') || ca.textContent) : '';
+          var vb = cb ? (cb.getAttribute('data-sort') || cb.textContent) : '';
+          var na = parseFloat(String(va).replace(',', '.'));
+          var nb = parseFloat(String(vb).replace(',', '.'));
+          if (!isNaN(na) && !isNaN(nb) && String(va).trim() !== '' && String(vb).trim() !== '') return (na - nb) * dir;
+          return norm(va).localeCompare(norm(vb)) * dir;
+        });
+        filas.forEach(function (tr) { tbody.appendChild(tr); });
+      });
+    });
+  });
 })();
 </script>"""
 

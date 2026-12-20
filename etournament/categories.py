@@ -17,7 +17,6 @@ AGE_LIMITS = [("sub-8", 8, "Sub-8"), ("sub-10", 10, "Sub-10"), ("sub-12", 12, "S
 FILTERS: list[dict] = (
     [{"slug": s, "label": lab, "group": "Edad"} for s, _, lab in AGE_LIMITS]
     + [
-        {"slug": "absoluto", "label": "Absoluto (todos)", "group": "Edad"},
         {"slug": "veterano-50", "label": "Veteranos +50", "group": "Veteranía"},
         {"slug": "veterano-65", "label": "Veteranos +65", "group": "Veteranía"},
         {"slug": "femenino", "label": "Femenino", "group": "Sexo"},
@@ -209,7 +208,9 @@ def labels(entry: dict, season: int | None = None, custom: list[dict] | None = N
     out = []
     a = age(entry, season)
     if a is not None:
-        out.append(age_group_label(entry, season))
+        grupo = age_group(entry, season)
+        if grupo != "absoluto":  # «Absoluto» no se muestra: es el grupo de todos los que no tienen categoría específica
+            out.append(age_group_label(entry, season))
         if a >= 65:
             out.append("Veterano +65")
         elif a >= 50:

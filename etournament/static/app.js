@@ -238,6 +238,66 @@
     inp.addEventListener('search', filtrar);
   });
 
+  // ---------- Columnas configurables y orden al pulsar la cabecera ----------
+  (function () {
+    function normTxt(s) {
+      return (s || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    }
+    document.querySelectorAll('table[data-configurable]').forEach(function (tabla) {
+      var id = tabla.getAttribute('data-configurable');
+      var clave = 'et_cols_' + id;
+      var cfg = {};
+      try { cfg = JSON.parse(localStorage.getItem(clave) || '{}') || {}; } catch (e) { cfg = {}; }
+      function casillas() {
+        return document.querySelectorAll('input[data-col-toggle][data-tabla="' + id + '"]');
+      }
+      function aplica() {
+        tabla.querySelectorAll('[data-col]').forEach(function (el) {
+          var c = el.getAttribute('data-col');
+          el.style.display = (cfg[c] === false) ? 'none' : '';
+        });
+        casillas().forEach(function (ch) {
+          ch.checked = (cfg[ch.getAttribute('data-col-toggle')] !== false);
+        });
+      }
+      casillas().forEach(function (ch) {
+        ch.addEventListener('change', function () {
+          cfg[ch.getAttribute('data-col-toggle')] = ch.checked;
+          try { localStorage.setItem(clave, JSON.stringify(cfg)); } catch (e) {}
+          aplica();
+        });
+      });
+      aplica();
+      var tbody = tabla.querySelector('tbody');
+      tabla.querySelectorAll('th[data-sort-click]').forEach(function (th) {
+        var col = th.getAttribute('data-sort-click');
+        th.style.cursor = 'pointer';
+        th.addEventListener('click', function () {
+          var dir = th.getAttribute('data-dir') === 'asc' ? -1 : 1;
+          tabla.querySelectorAll('th[data-sort-click]').forEach(function (o) {
+            o.removeAttribute('data-dir');
+            o.textContent = o.textContent.replace(/ [\u25b2\u25bc]$/, '');
+          });
+          th.setAttribute('data-dir', dir === 1 ? 'asc' : 'desc');
+          th.textContent = th.textContent.replace(/ [\u25b2\u25bc]$/, '') + (dir === 1 ? ' \u25b2' : ' \u25bc');
+          var filas = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
+          filas.sort(function (a, b) {
+            var ca = a.querySelector('[data-col="' + col + '"]');
+            var cb = b.querySelector('[data-col="' + col + '"]');
+            var va = ca ? (ca.getAttribute('data-sort') || ca.textContent) : '';
+            var vb = cb ? (cb.getAttribute('data-sort') || cb.textContent) : '';
+            var na = parseFloat(String(va).replace(',', '.'));
+            var nb = parseFloat(String(vb).replace(',', '.'));
+            var num = !isNaN(na) && !isNaN(nb) && String(va).trim() !== '' && String(vb).trim() !== '';
+            if (num) return (na - nb) * dir;
+            return normTxt(va).localeCompare(normTxt(vb)) * dir;
+          });
+          filas.forEach(function (tr) { tbody.appendChild(tr); });
+        });
+      });
+    });
+  })();
+
   // barra de estado: modo ventana
   setTimeout(function () {
     var sb = document.getElementById('sb-modo');

@@ -63,7 +63,7 @@
             <div class="small muted">Nº {{ r.entry.tpn }} · Elo {{ r.entry.rating or '—' }}{% if r.entry.club %} · {{ r.entry.club }}{% endif %}</div>
           </td>
           <td>{{ r.entry.club or '—' }}</td>
-          <td class="small">{{ r.category }}</td>
+          <td class="small">{{ r.labels|join(' · ') or '—' }}</td>
           <td class="num score">{{ '%.1f'|format(r.score) }}</td>
           {% for tb in tbs %}<td class="num mono">{{ '%.1f'|format(r.tbs[tb]) if tb in ['BH','BH-C1','BH-C2','BH-M1','BH-M2','SB','SB-C1','PS','ARO'] else (r.tbs[tb]|int) }}</td>{% endfor %}
           <td class="mono small">{{ r.colors }}</td>
