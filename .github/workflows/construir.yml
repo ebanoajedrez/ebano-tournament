@@ -35,7 +35,7 @@ jobs:
           curl -sL -o engine.pkg "https://github.com/BieremaBoyzProgramming/bbpPairings/releases/download/v6.0.0/${{ matrix.engine_pkg }}"
           mkdir -p engine_tmp bin
           if [[ "${{ matrix.engine_pkg }}" == *.zip ]]; then
-            unzip -oq engine.pkg -d engine_tmp
+            python -c "import zipfile; zipfile.ZipFile('engine.pkg').extractall('engine_tmp')"
           else
             tar xzf engine.pkg -C engine_tmp
           fi
