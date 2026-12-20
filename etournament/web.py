@@ -20,6 +20,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
 from . import APP_NAME, __version__, categories, db, estatico, fide, flags, league, publish, ratings, swiss, tiebreaks, trf
+from . import pdf as pdfdoc
 
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
@@ -559,6 +560,8 @@ def admin_jugadores(request: Request, tid: int):
         e["labels"] = categories.labels(e, season)
         e["age_group"] = categories.age_group_label(e, season)
         e["bye_next"] = (e.get("byes_d") or {}).get(str(next_round), "")
+    # la lista se ordena por Elo (el del ritmo del torneo), de mayor a menor
+    entries.sort(key=lambda e: (-(e.get("rating") or 0), db.normalize(e["name"])))
     return templates.TemplateResponse(request, "admin/jugadores.html", {
         "t": t, "entries": entries, "next_round": next_round, "flash": _flash(request),
         "app_name": APP_NAME, "started": cur > 0, "season": season,
@@ -968,6 +971,30 @@ def admin_trf(tid: int):
                     headers={"Content-Disposition": f'attachment; filename="{fname}.trf"'})
 
 
+@app.get("/admin/torneo/{tid}/pdf")
+def admin_pdf(tid: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    entries = _load_entries(t)
+    season = _season(t)
+    for e in entries:
+        e["labels"] = categories.labels(e, season)
+    por_elo = sorted(entries, key=lambda e: (-(e.get("rating") or 0), db.normalize(e["name"])))
+    pairings = db.list_pairings(tid)
+    cur = int(t.get("current_round") or 0)
+    tbs = db.tournament_tiebreaks(t)
+    standings = tiebreaks.compute_standings(t, entries, pairings, tbs) if cur > 0 else []
+    urls = _public_urls(t)
+    cfg = estatico.config()
+    perm = estatico.url_permanente(cfg["repo"], t["token"]) if (cfg["token"] and cfg["repo"]) else ""
+    qr_url = perm or (urls.get("public") or "") or urls["local"]
+    data = pdfdoc.generar_pdf(t, por_elo, pairings, qr_url, tbs, standings, tiebreaks.TIEBREAK_LABELS)
+    fname = "".join(c for c in t["name"] if c.isalnum() or c in " _-").strip().replace(" ", "_") or "torneo"
+    return Response(data, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{fname}.pdf"'})
+
+
 # ====================================================================== PÚBLICO
 
 def _pub_ctx(request: Request, token: str):
@@ -1105,6 +1132,7 @@ def pub_jugadores(request: Request, token: str):
     season = _season(t)
     for e in entries:
         e["labels"] = categories.labels(e, season)
+    entries.sort(key=lambda e: (-(e.get("rating") or 0), db.normalize(e["name"])))
     return templates.TemplateResponse(request, "public/jugadores.html", {
         "t": t, "entries": entries, "app_name": APP_NAME, "cur": int(t.get("current_round") or 0),
     })

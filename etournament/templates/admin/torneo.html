@@ -55,6 +55,7 @@
     <a class="btn" href="/admin/torneo/{{ t.id }}/incidencias">Byes y retiradas{% if n_byes or n_retirados %} ({{ n_byes + n_retirados }}){% endif %}</a>
     <a class="btn" href="/admin/torneo/{{ t.id }}/publicar">QR y enlace</a>
     <a class="btn" href="/admin/torneo/{{ t.id }}/trf">Descargar TRF</a>
+    <a class="btn" href="/admin/torneo/{{ t.id }}/pdf">PDF para imprimir</a>
   </div>
 
   {% if rounds_menu %}

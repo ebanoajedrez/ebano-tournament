@@ -587,3 +587,25 @@ def test_publicar_github_repo_ajeno_da_mensaje_claro(monkeypatch):
     with _pytest.raises(RuntimeError) as err:
         estatico.publicar_github({"index.html": b"x"}, "otro/su-repo", "ghp_" + "x" * 36, "abc")
     assert "no existe" in str(err.value) and "github.com/new" in str(err.value)
+
+
+def test_pdf_a4_y_lista_por_elo(client):
+    tid = _crear_torneo(client, "suizo", "2")
+    _add_player(client, tid, "BAJO, Elo", "1500", fed="ESP")
+    _add_player(client, tid, "ALTO, Elo", "2100", fed="ESP")
+    _add_player(client, tid, "MEDIO, Elo", "1800", fed="ESP")
+    _add_player(client, tid, "CUARTO, Elo", "1200", fed="ESP")
+    token = db.get_tournament(tid)["token"]
+    for url in (f"/admin/torneo/{tid}/jugadores", f"/p/{token}/jugadores"):
+        html = client.get(url).text
+        assert (html.index("ALTO, Elo") < html.index("MEDIO, Elo") < html.index("BAJO, Elo")
+                < html.index("CUARTO, Elo")), url
+    client.post(f"/admin/torneo/{tid}/emparejar")
+    r = client.get(f"/admin/torneo/{tid}/pdf")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("application/pdf")
+    data = r.content
+    assert data[:5] == b"%PDF-"
+    paginas = data.count(b"/Type /Page") - data.count(b"/Type /Pages")
+    assert paginas >= 4, paginas  # portada QR, inscritos, clasificación y ronda 1
+    assert len(data) > 4000

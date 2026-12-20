@@ -72,6 +72,16 @@ En el torneo → **Byes y retiradas** hay una tabla con todos los jugadores y to
 - Junto al nombre, el orden es: **tarjeta de titulación**, **bandera** (FIDE 🏳️ si no tiene federación) y **nombre**.
   Título, federación, club y el resto se cambian en «Editar ficha» de cada jugador.
 
+## 2 sexies. Lista por Elo y PDF para imprimir
+- La lista de jugadores (admin y pública) se ordena **por Elo** de mayor a menor (el del ritmo del torneo),
+  con el dorsal (Nº) a la izquierda.
+- Botón **PDF para imprimir** (en el panel del torneo y en QR / Publicar): genera un A4 en un solo archivo con
+  - portada: nombre del torneo en grande, **QR enorme** (enlace permanente si está configurado; si no, el público
+    o el local) y el nombre otra vez debajo;
+  - **jugadores inscritos** (por Elo, con título, dorsal, Elo y club);
+  - **clasificación** con los desempates (si ya hay rondas);
+  - una página por ronda con las mesas (blancas, negras, resultado) y los byes/descansos.
+
 ## 3. Emparejar y pasar resultados
 - *Emparejar ronda N* (botón dorado). El suizo usa bbpPairings (holandés FIDE 2026); la liga genera su calendario Berger con colores equilibrados.
 - En la ronda: introducir resultados (1-0, 0-1, ½-½, 1-0/0-1 por incomparecencia) y **Guardar resultados**.
