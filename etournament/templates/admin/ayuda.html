@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Guía rápida · {{ app_name }}{% endblock %}
+{% block content %}
+<h1>Guía rápida</h1>
+<p class="muted">Lo esencial para llevar un torneo de principio a fin. Los menús <b>Archivo</b>, <b>Torneo</b>, <b>Ver</b> y <b>Ayuda</b> de arriba y la barra de herramientas dan acceso directo a todo.</p>
+
+<div class="grid two">
+  <div class="card">
+    <h2 style="margin-top:0">1. Crear el torneo</h2>
+    <p><b>Archivo → Nuevo torneo</b>. Elige suizo (FIDE holandés) o liga, fechas, lugar, ritmo
+      (Clásico / Rápido / Blitz / Bala: de él sale el Elo que se usa), rondas, color del nº 1
+      y los desempates en orden (1.º a 5.º).</p>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">2. Inscribir jugadores</h2>
+    <p><b>Torneo → Jugadores</b>. Escribe apellidos y nombre en el buscador FIDE y elige el candidato:
+      se rellenan ID, federación, Elo y año. Añade club y pulsa <i>Añadir jugador</i>. Sin Internet, a mano.</p>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">3. Byes y retiradas</h2>
+    <p><b>Torneo → Byes y retiradas</b>: por jugador y ronda marca <i>Juega</i>, <i>Bye ½</i>, <i>Bye 0</i> o <i>Bye 1</i>,
+      o elige <i>Retirado desde ronda N</i>. <i>No presentado</i> (en Jugadores) recibe un bye de 0 puntos.</p>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">4. Emparejar y resultados</h2>
+    <p>Botón <b>⚔️ Emparejar ronda N</b> de la barra de herramientas. En la ronda, elige los resultados
+      y pulsa <i>Guardar resultados</i>. Sin cerrar una ronda no se empareja la siguiente.</p>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">5. Clasificación</h2>
+    <p><b>Torneo → Clasificación</b>: puntos, desempates en orden, colores (N/B/P/D), filtro por categoría
+      (sub-8…sub-18, veteranos, femenino, tramos de Elo) y pestañas para ver la clasificación tras cada ronda.</p>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">6. QR y enlace público</h2>
+    <p><b>Torneo → QR y enlace público</b>: QR local (misma Wi-Fi) y botón <i>Abrir enlace público</i>
+      para compartir por Internet. Las páginas públicas muestran inscritos, rondas, próxima ronda,
+      clasificación general y por categoría, ficha de jugador y cuadro cruzado.</p>
+  </div>
+</div>
+
+<div class="card tight">
+  <b>Ver:</b> modo claro/oscuro, color (Verde, Azul, Vino, Grafito), pantalla completa y recargar.
+  Los ajustes de aspecto se recuerdan en este equipo.
+</div>
+
+<div class="card" id="acerca">
+  <h2 style="margin-top:0">Acerca de {{ app_name }}</h2>
+  <p><b>{{ app_name }}</b> {{ version_app }} · Club de Ajedrez Ébano (Tenerife) · Licencia GPL-3.0-or-later.</p>
+  <p class="small muted">Emparejamiento suizo con motor bbpPairings 6.0.0 (Apache-2.0, reglas FIDE 2026).
+    Desempates según FIDE C.07. Funciona sin Internet; los datos se guardan en tu equipo
+    (<code>~/.local/share/EbanoTournament</code> en Linux, <code>%LOCALAPPDATA%\EbanoTournament</code> en Windows).</p>
+</div>
+{% endblock %}

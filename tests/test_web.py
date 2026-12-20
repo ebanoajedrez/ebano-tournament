@@ -307,6 +307,12 @@ def test_aspecto_modo_y_color_en_paginas(client):
     assert "/static/icono.png" in r.text
     css = client.get("/static/app.css").text
     assert 'data-modo="oscuro"' in css and 'data-color="vino"' in css and 'data-color="azul"' in css
+    # escritorio: barra de menú, barra de herramientas y barra de estado
+    assert "menubar" in r.text and "toolbar" in r.text and "statusbar" in r.text
+    assert "Archivo" in r.text and "Ayuda" in r.text
+    assert "max-width: none" in css
+    a = client.get("/ayuda")
+    assert a.status_code == 200 and "Acerca de" in a.text
 
 
 def test_parse_fide_html():

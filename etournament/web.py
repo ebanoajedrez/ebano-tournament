@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import json
+import os
+import threading
+import time
 import urllib.parse
 from pathlib import Path
 
@@ -16,6 +19,9 @@ BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 templates.env.globals["rhythm_label"] = ratings.label
 templates.env.globals["elo_label"] = ratings.elo_label
+templates.env.globals["version_app"] = __version__
+templates.env.globals["puerto"] = lambda: SERVER_PORT
+templates.env.globals["enlace_publico"] = lambda: bool(publish.tunnel_status(SERVER_PORT))
 app = FastAPI(title=APP_NAME, docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
@@ -51,7 +57,7 @@ def _season(t: dict) -> int:
     return date.today().year
 
 
-def _status(t: dict, entries: list[dict]) -> tuple[str, int]:
+def _status(t: dict, entries: list[dict] | None = None) -> tuple[str, int]:
     """Estado legible y ronda siguiente (0 si no hay más)."""
     cur = int(t.get("current_round") or 0)
     total = int(t.get("rounds") or 0)
@@ -63,6 +69,9 @@ def _status(t: dict, entries: list[dict]) -> tuple[str, int]:
     if cur > 0 and not db.round_complete(t["id"], cur):
         nxt = cur  # aún hay que cerrar resultados
     return "en_curso", nxt
+
+
+templates.env.globals["estado_torneo"] = lambda t: _status(t)
 
 
 def _public_base(request: Request) -> str:
@@ -127,6 +136,32 @@ def home():
 @app.get("/health")
 def health():
     return {"ok": True, "app": APP_NAME, "version": __version__}
+
+
+@app.post("/api/salir")
+def api_salir(request: Request):
+    """Cierra la aplicación (solo desde el propio equipo)."""
+    host = (request.client.host if request.client else "") or ""
+    if host not in ("127.0.0.1", "::1", "localhost", "testclient"):
+        return JSONResponse({"ok": False, "error": "solo local"}, status_code=403)
+
+    def _fin():
+        time.sleep(0.4)
+        try:
+            publish.stop_all()
+        except Exception:
+            pass
+        os._exit(0)
+
+    threading.Thread(target=_fin, daemon=True).start()
+    return {"ok": True}
+
+
+@app.get("/ayuda", response_class=HTMLResponse)
+def ayuda(request: Request):
+    return templates.TemplateResponse(request, "admin/ayuda.html", {
+        "flash": _flash(request), "app_name": APP_NAME, "version_app": __version__,
+    })
 
 
 @app.get("/admin", response_class=HTMLResponse)

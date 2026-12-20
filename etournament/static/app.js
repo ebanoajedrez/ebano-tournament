@@ -149,4 +149,70 @@
   document.querySelectorAll('select[data-autosubmit]').forEach(function (s) {
     s.addEventListener('change', function () { s.form.submit(); });
   });
+
+  // ---------- Barra de menú de escritorio ----------
+  document.querySelectorAll('.menu-btn').forEach(function (btn) {
+    btn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var m = btn.closest('.menu');
+      var estaba = m.classList.contains('open');
+      document.querySelectorAll('.menu.open').forEach(function (x) { x.classList.remove('open'); });
+      if (!estaba) m.classList.add('open');
+    });
+  });
+  document.addEventListener('click', function () {
+    document.querySelectorAll('.menu.open').forEach(function (x) { x.classList.remove('open'); });
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') document.querySelectorAll('.menu.open').forEach(function (x) { x.classList.remove('open'); });
+  });
+
+  // color desde el menú Ver
+  document.querySelectorAll('[data-color-item]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var c = b.getAttribute('data-color-item');
+      document.documentElement.setAttribute('data-color', c);
+      try { localStorage.setItem('et_color', c); } catch (e) {}
+      var sel = document.getElementById('color-sel');
+      if (sel) sel.value = c;
+      document.querySelectorAll('.menu.open').forEach(function (x) { x.classList.remove('open'); });
+    });
+  });
+  var mm = document.getElementById('menu-modo');
+  if (mm) mm.addEventListener('click', function (ev) {
+    ev.preventDefault();
+    var b = document.getElementById('modo-btn');
+    if (b) b.click();
+  });
+  var mp = document.getElementById('menu-pantalla');
+  if (mp) mp.addEventListener('click', function (ev) {
+    ev.preventDefault();
+    if (document.fullscreenElement) { document.exitFullscreen(); }
+    else if (document.documentElement.requestFullscreen) { document.documentElement.requestFullscreen(); }
+  });
+  var mr = document.getElementById('menu-recargar');
+  if (mr) mr.addEventListener('click', function (ev) { ev.preventDefault(); location.reload(); });
+
+  // acciones de menú/barra que hacen POST (emparejar, cerrar aplicación…)
+  document.querySelectorAll('[data-post]').forEach(function (el) {
+    el.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      var msg = el.getAttribute('data-confirm');
+      if (msg && !window.confirm(msg)) return;
+      var url = el.getAttribute('data-post');
+      fetch(url, { method: 'POST' })
+        .then(function (r) {
+          if (r.redirected) { location.href = r.url; return; }
+          if (url.indexOf('/api/salir') === 0) { window.close(); return; }
+          location.reload();
+        })
+        .catch(function () { location.reload(); });
+    });
+  });
+
+  // barra de estado: modo ventana
+  setTimeout(function () {
+    var sb = document.getElementById('sb-modo');
+    if (sb) sb.textContent = window.pywebview ? 'Ventana de escritorio' : 'Navegador';
+  }, 500);
 })();
