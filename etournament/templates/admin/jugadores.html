@@ -4,6 +4,7 @@
 <a href="/admin/torneo/{{ t.id }}">← {{ t.name }}</a>
 <a href="/admin/torneo/{{ t.id }}/clasificacion">Clasificación</a>
 <a href="/admin/torneo/{{ t.id }}/incidencias">Byes / Retiradas</a>
+<a href="/admin/torneo/{{ t.id }}/categorias">Categorías</a>
 <a href="/admin/torneo/{{ t.id }}/publicar">QR / Publicar</a>
 {% endblock %}
 {% block content %}
@@ -77,9 +78,11 @@
           <td>
             <b>{{ e.name }}</b>
             {% if e.title %}<span class="badge gold">{{ e.title }}</span>{% endif %}
-            <div class="small muted">
-              {% for lb in e.labels %}{{ lb }}{% if not loop.last %} · {% endif %}{% endfor %}
-              {% if e.fide_id %} · ID {{ e.fide_id }}{% endif %}
+            {% if e.fed %}<span title="{{ e.fed }}">{{ bandera(e.fed) }}</span>{% endif %}
+            <div class="row" style="gap:4px;margin-top:3px">
+              {% if e.fed %}<span class="badge" title="Federación">{{ e.fed }}</span>{% endif %}
+              {% for lb in e.labels %}<span class="badge">{{ lb }}</span>{% endfor %}
+              {% if e.fide_id %}<span class="small muted">ID {{ e.fide_id }}</span>{% endif %}
             </div>
             {% if e.withdrawn_round %}<span class="badge red">Retirado desde r.{{ e.withdrawn_round }}</span>{% endif %}
             {% if e.byes_d %}<span class="badge gold">Byes:

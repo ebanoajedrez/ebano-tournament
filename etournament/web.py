@@ -19,13 +19,14 @@ from fastapi.templating import Jinja2Templates
 
 from starlette.concurrency import run_in_threadpool
 
-from . import APP_NAME, __version__, categories, db, estatico, fide, league, publish, ratings, swiss, tiebreaks, trf
+from . import APP_NAME, __version__, categories, db, estatico, fide, flags, league, publish, ratings, swiss, tiebreaks, trf
 
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 templates.env.globals["rhythm_label"] = ratings.label
 templates.env.globals["elo_label"] = ratings.elo_label
 templates.env.globals["version_app"] = __version__
+templates.env.globals["bandera"] = flags.bandera
 templates.env.globals["puerto"] = lambda: SERVER_PORT
 templates.env.globals["enlace_publico"] = lambda: bool(publish.tunnel_status(SERVER_PORT))
 
@@ -836,6 +837,35 @@ def admin_deshacer(tid: int, n: int):
     return _ok(f"/admin/torneo/{tid}", f"Ronda {n} deshecha.")
 
 
+@app.get("/admin/torneo/{tid}/categorias", response_class=HTMLResponse)
+def admin_categorias(request: Request, tid: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    cats = categories.load_custom(tid)
+    return templates.TemplateResponse(request, "admin/categorias.html", {
+        "t": t, "cats": cats, "texto": categories.custom_to_text(cats),
+        "kinds": categories.CUSTOM_KINDS, "flash": _flash(request), "app_name": APP_NAME,
+        "ejemplos": "+50 | edad_min | 50\n+65 | edad_min | 65\nSub-2000 | elo_max | 2000\nSub-12 | edad_max | 11\nFemenino | femenino",
+    })
+
+
+@app.post("/admin/torneo/{tid}/categorias")
+async def admin_categorias_post(request: Request, tid: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    form = await request.form()
+    texto = str(form.get("texto") or "")
+    try:
+        cats = categories.parse_custom_text(texto)
+    except ValueError as exc:
+        return _err(f"/admin/torneo/{tid}/categorias", str(exc))
+    categories.save_custom(tid, cats)
+    _auto_publicar(tid)
+    return _ok(f"/admin/torneo/{tid}/categorias", f"Guardadas {len(cats)} categorías propias.")
+
+
 @app.get("/admin/torneo/{tid}/clasificacion", response_class=HTMLResponse)
 def admin_clasificacion(request: Request, tid: int, cat: str = "todos", hasta: int = 0):
     t = db.get_tournament(tid)
@@ -847,12 +877,13 @@ def admin_clasificacion(request: Request, tid: int, cat: str = "todos", hasta: i
     if hasta and hasta > 0:
         pairings = [p for p in pairings if int(p["round"]) <= hasta]
     tbs = db.tournament_tiebreaks(t)
-    rows = tiebreaks.compute_standings(t, entries, pairings, tbs, cat or "todos")
+    custom = categories.load_custom(tid)
+    rows = tiebreaks.compute_standings(t, entries, pairings, tbs, cat or "todos", custom=custom)
     t["links"] = _public_urls(t)
     return templates.TemplateResponse(request, "admin/clasificacion.html", {
         "t": t, "rows": rows, "tbs": tbs, "tb_labels": tiebreaks.TIEBREAK_LABELS,
-        "filter_groups": tiebreaks.filter_groups(), "cat": cat or "todos",
-        "cat_label": categories.filter_label(cat or "todos"), "flash": _flash(request),
+        "filter_groups": tiebreaks.filter_groups(custom), "cat": cat or "todos",
+        "cat_label": categories.filter_label(cat or "todos", custom), "flash": _flash(request),
         "app_name": APP_NAME, "entries": entries, "hasta": hasta if hasta and hasta < cur else 0,
         "cur": cur,
     })
@@ -962,11 +993,12 @@ def pub_clasificacion(request: Request, token: str, cat: str = "todos", hasta: i
     if hasta and hasta > 0:
         pairings = [p for p in pairings if int(p["round"]) <= hasta]
     tbs = db.tournament_tiebreaks(t)
-    rows = tiebreaks.compute_standings(t, entries, pairings, tbs, cat or "todos")
+    custom = categories.load_custom(t["id"])
+    rows = tiebreaks.compute_standings(t, entries, pairings, tbs, cat or "todos", custom=custom)
     return templates.TemplateResponse(request, "public/clasificacion.html", {
         "t": t, "rows": rows, "tbs": tbs, "tb_labels": tiebreaks.TIEBREAK_LABELS,
-        "filter_groups": tiebreaks.filter_groups(), "cat": cat or "todos",
-        "cat_label": categories.filter_label(cat or "todos"), "app_name": APP_NAME,
+        "filter_groups": tiebreaks.filter_groups(custom), "cat": cat or "todos",
+        "cat_label": categories.filter_label(cat or "todos", custom), "app_name": APP_NAME,
         "entries": entries, "cur": cur, "hasta": hasta if hasta and hasta < cur else 0,
     })
 

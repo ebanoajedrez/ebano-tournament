@@ -63,6 +63,7 @@
           <td>
             <a href="/p/{{ t.token }}/jugador/{{ r.entry_id }}"><b>{{ r.entry.name }}</b></a>
             {% if r.entry.title %}<span class="badge gold">{{ r.entry.title }}</span>{% endif %}
+            {% if r.entry.fed %}<span title="{{ r.entry.fed }}">{{ bandera(r.entry.fed) }}</span>{% endif %}
             <div class="small muted">
               {% if r.entry.club %}{{ r.entry.club }}{% endif %}
               {% if r.entry.club and r.entry.rating %} · {% endif %}

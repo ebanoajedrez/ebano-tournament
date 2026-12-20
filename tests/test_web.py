@@ -449,3 +449,51 @@ def test_exportar_estatico_y_url_permanente(client):
     # página de publicar con la sección del enlace permanente
     r = client.get(f"/admin/torneo/{tid}/publicar")
     assert r.status_code == 200 and "Enlace permanente" in r.text and "Configurar el enlace permanente" in r.text
+
+
+def test_banderas_categorias_propias_y_fide_esp_primero(client):
+    from etournament import categories, fide, flags
+
+    assert flags.bandera("ESP") == "🇪🇸" and flags.bandera("FRA") == "🇫🇷" and flags.bandera("") == ""
+    assert flags.bandera("XXX") == ""
+    orden = fide._espanoles_primero([{"fed": "FRA"}, {"fed": "ESP"}, {"fed": "GER"}, {"fed": "ESP"}])
+    assert [p["fed"] for p in orden] == ["ESP", "ESP", "FRA", "GER"]
+
+    tid = _crear_torneo(client, "suizo", "3")
+    _add_player(client, tid, "VET50, Ana", "1700", birth_year="1970", fed="ESP", female="1")
+    _add_player(client, tid, "VET65, Luis", "1600", birth_year="1955", fed="FRA")
+    _add_player(client, tid, "JOVEN, Paz", "1800", birth_year="2014", fed="ESP")
+
+    # banderita y categorías automáticas en la lista de jugadores
+    r = client.get(f"/admin/torneo/{tid}/jugadores")
+    assert "🇪🇸" in r.text and "🇫🇷" in r.text
+    for lb in ("Veterano +50", "Veterano +65", "Sub-14", "Femenino"):
+        assert lb in r.text, lb
+
+    # categorías propias: guardar y comprobar etiquetas
+    r = client.post(f"/admin/torneo/{tid}/categorias",
+                    data={"texto": "+50 | edad_min | 50\nMaestros | elo_min | 1750\nSub-14 | edad_max | 13"})
+    assert r.status_code == 200
+    cats = categories.load_custom(tid)
+    assert [c["label"] for c in cats] == ["+50", "Maestros", "Sub-14"]
+    r = client.get(f"/admin/torneo/{tid}/jugadores")
+    assert "+50" in r.text and "Maestros" in r.text
+    r = client.get(f"/admin/torneo/{tid}/categorias")
+    assert r.status_code == 200 and "Categorías propias" in r.text
+
+    # filtro por categoría propia en la clasificación (admin y pública)
+    token = db.get_tournament(tid)["token"]
+    r = client.get(f"/admin/torneo/{tid}/clasificacion?cat=cat:1")
+    assert r.status_code == 200 and "JOVEN, Paz" in r.text and "VET50, Ana" not in r.text
+    r = client.get(f"/p/{token}/clasificacion?cat=cat:1")
+    assert r.status_code == 200 and "JOVEN, Paz" in r.text and "VET50, Ana" not in r.text
+    assert "+50" in client.get(f"/admin/torneo/{tid}/clasificacion").text  # sale en el desplegable de filtros
+
+    # bandera en páginas públicas
+    r = client.get(f"/p/{token}/jugadores")
+    assert "🇪🇸" in r.text
+
+    # error de sintaxis controlado
+    r = client.post(f"/admin/torneo/{tid}/categorias", data={"texto": "Malo | inventado | 3"})
+    assert r.status_code == 200 and "Tipo desconocido" in r.text
+    assert [c["label"] for c in categories.load_custom(tid)] == ["+50", "Maestros", "Sub-14"]

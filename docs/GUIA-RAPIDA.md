@@ -53,6 +53,15 @@ En el torneo → **Byes y retiradas** hay una tabla con todos los jugadores y to
 - Las **titulaciones** (GM, IM, WFM…) salen como tarjetita dorada junto al nombre en todas las tablas
   (admin y páginas públicas).
 
+## 2 quater. Banderas, categorías automáticas y propias
+- En jugadores (admin y público) cada jugador lleva la **bandera** de su federación (ESP, FRA…) y la **federación**.
+- Las **categorías automáticas** (Sub-8…Sub-18, Absoluto, Veterano +50/+65, Femenino, Sin Elo) salen como
+  etiquetas junto al nombre.
+- En **Torneo → Categorías** se definen **categorías propias** (una por línea: `Etiqueta | tipo | valor`;
+  tipos `edad_min`, `edad_max`, `femenino`, `elo_min`, `elo_max`); aparecen como etiquetas en jugadores y
+  como filtros en la clasificación (admin y pública).
+- El buscador FIDE muestra **primero los jugadores de España** y después el resto.
+
 ## 3. Emparejar y pasar resultados
 - *Emparejar ronda N* (botón dorado). El suizo usa bbpPairings (holandés FIDE 2026); la liga genera su calendario Berger con colores equilibrados.
 - En la ronda: introducir resultados (1-0, 0-1, ½-½, 1-0/0-1 por incomparecencia) y **Guardar resultados**.

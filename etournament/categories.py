@@ -1,6 +1,12 @@
-"""Categorías de jugador: edad, veteranía, femenino y tramos de Elo."""
+"""Categorías de jugador: edad, veteranía, femenino, tramos de Elo y categorías propias.
+
+Las categorías propias se guardan por torneo en la tabla `settings` (clave `cats_<tid>`)
+como una lista JSON de reglas: {"label": "+50", "kind": "edad_min", "value": 50}.
+Tipos de regla: edad_min, edad_max, femenino, elo_min, elo_max.
+"""
 from __future__ import annotations
 
+import json
 from datetime import date
 
 # (slug, etiqueta, grupo, condición)
@@ -26,6 +32,102 @@ FILTERS: list[dict] = (
 
 FILTER_BY_SLUG = {f["slug"]: f for f in FILTERS}
 
+CUSTOM_KINDS = {
+    "edad_min": "Edad mínima (años cumplidos)",
+    "edad_max": "Edad máxima (años cumplidos)",
+    "femenino": "Solo jugadoras (femenino)",
+    "elo_min": "Elo mínimo",
+    "elo_max": "Elo máximo (excluye sin Elo)",
+}
+
+# formas en que la gente escribe el tipo de regla
+_KIND_SYN = {
+    "edad_min": "edad_min", "edad min": "edad_min", "edadmin": "edad_min", "mas de": "edad_min",
+    "+": "edad_min", "mayor": "edad_min", "veterano": "edad_min", "veterania": "edad_min",
+    "edad_max": "edad_max", "edad max": "edad_max", "edadmax": "edad_max", "menos de": "edad_max",
+    "hasta": "edad_max", "sub": "edad_max", "menor": "edad_max",
+    "femenino": "femenino", "femenina": "femenino", "mujeres": "femenino", "jugadora": "femenino",
+    "elo_min": "elo_min", "elo min": "elo_min", "elomin": "elo_min",
+    "elo_max": "elo_max", "elo max": "elo_max", "elomax": "elo_max",
+}
+
+
+def _norm_kind(raw: str) -> str:
+    k = (raw or "").strip().lower()
+    return _KIND_SYN.get(k, k if k in CUSTOM_KINDS else "")
+
+
+def load_custom(tid: int | None) -> list[dict]:
+    """Categorías propias de un torneo."""
+    if not tid:
+        return []
+    try:
+        from . import db
+
+        raw = db.get_setting(f"cats_{int(tid)}", "")
+        data = json.loads(raw) if raw else []
+    except Exception:
+        return []
+    out = []
+    if isinstance(data, list):
+        for c in data:
+            if isinstance(c, dict) and c.get("label") and _norm_kind(str(c.get("kind", ""))):
+                out.append({"label": str(c["label"])[:24], "kind": _norm_kind(str(c["kind"])),
+                            "value": int(c.get("value") or 0)})
+    return out
+
+
+def save_custom(tid: int, cats: list[dict]) -> None:
+    from . import db
+
+    db.set_setting(f"cats_{int(tid)}", json.dumps(cats, ensure_ascii=False))
+
+
+def parse_custom_text(text: str) -> list[dict]:
+    """Una regla por línea: «Etiqueta | tipo | valor». Ej.: «+50 | edad_min | 50»."""
+    out: list[dict] = []
+    seen: set[str] = set()
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = [p.strip() for p in line.replace(";", "|").split("|")]
+        if len(parts) < 2:
+            raise ValueError(f"Línea no válida: «{line}». Usa: Etiqueta | tipo | valor")
+        label = parts[0][:24]
+        kind = _norm_kind(parts[1])
+        if not kind:
+            raise ValueError(f"Tipo desconocido en «{line}». Tipos: {', '.join(CUSTOM_KINDS)}")
+        value = 0
+        if len(parts) > 2 and parts[2]:
+            try:
+                value = int(parts[2].split()[0])
+            except ValueError:
+                raise ValueError(f"El valor de «{line}» debe ser un número") from None
+        if kind in ("edad_min", "edad_max", "elo_min", "elo_max") and value <= 0:
+            raise ValueError(f"Falta el número en «{line}»")
+        if label.lower() in seen:
+            continue
+        seen.add(label.lower())
+        out.append({"label": label, "kind": kind, "value": value})
+    return out
+
+
+def custom_to_text(cats: list[dict]) -> str:
+    lines = []
+    for c in cats:
+        val = "" if c["kind"] == "femenino" else str(c.get("value") or 0)
+        lines.append(f"{c['label']} | {c['kind']} | {val}".rstrip(" |"))
+    return "\n".join(lines)
+
+
+def _custom_of(entry_or_tid, custom: list[dict] | None) -> list[dict]:
+    if custom is not None:
+        return custom
+    if isinstance(entry_or_tid, dict):
+        return load_custom(entry_or_tid.get("tournament_id"))
+    return load_custom(entry_or_tid)
+
 
 def age(entry: dict, season: int | None = None) -> int | None:
     by = entry.get("birth_year") or 0
@@ -50,10 +152,28 @@ def age_group_label(entry: dict, season: int | None = None) -> str:
     slug = age_group(entry, season)
     if slug == "absoluto":
         return "Absoluto"
-    return next(lab for s, _, lab in AGE_LIMITS if s == slug).replace("-", "-")
+    return next(lab for s, _, lab in AGE_LIMITS if s == slug)
 
 
-def labels(entry: dict, season: int | None = None) -> list[str]:
+def rule_matches(entry: dict, rule: dict, season: int | None = None) -> bool:
+    a = age(entry, season)
+    r = entry.get("rating") or 0
+    kind = rule.get("kind")
+    v = int(rule.get("value") or 0)
+    if kind == "edad_min":
+        return a is not None and a >= v
+    if kind == "edad_max":
+        return a is not None and a <= v
+    if kind == "femenino":
+        return bool(entry.get("female"))
+    if kind == "elo_min":
+        return r >= v
+    if kind == "elo_max":
+        return 0 < r <= v
+    return False
+
+
+def labels(entry: dict, season: int | None = None, custom: list[dict] | None = None) -> list[str]:
     """Etiquetas legibles para mostrar en fichas y listados."""
     out = []
     a = age(entry, season)
@@ -68,12 +188,22 @@ def labels(entry: dict, season: int | None = None) -> list[str]:
     r = entry.get("rating") or 0
     if r <= 0:
         out.append("Sin Elo")
+    for rule in _custom_of(entry, custom):
+        if rule_matches(entry, rule, season) and rule["label"] not in out:
+            out.append(rule["label"])
     return out
 
 
-def matches(entry: dict, slug: str, season: int | None = None) -> bool:
+def matches(entry: dict, slug: str, season: int | None = None, custom: list[dict] | None = None) -> bool:
     if not slug or slug in ("todos", "absoluto"):
         return True
+    if slug.startswith("cat:"):
+        try:
+            idx = int(slug.split(":", 1)[1])
+        except ValueError:
+            return True
+        reglas = _custom_of(entry, custom)
+        return bool(0 <= idx < len(reglas) and rule_matches(entry, reglas[idx], season))
     a = age(entry, season)
     r = entry.get("rating") or 0
     if slug in ("femenino",):
@@ -99,5 +229,20 @@ def matches(entry: dict, slug: str, season: int | None = None) -> bool:
     return True
 
 
-def filter_label(slug: str) -> str:
+def filter_label(slug: str, custom: list[dict] | None = None) -> str:
+    if slug and slug.startswith("cat:") and custom is not None:
+        try:
+            idx = int(slug.split(":", 1)[1])
+            if 0 <= idx < len(custom):
+                return custom[idx]["label"]
+        except ValueError:
+            pass
     return (FILTER_BY_SLUG.get(slug) or {}).get("label", "Todos")
+
+
+def filters_all(custom: list[dict] | None = None) -> list[dict]:
+    """Filtros incorporados + categorías propias del torneo (slug cat:0, cat:1…)."""
+    out = list(FILTERS)
+    for i, c in enumerate(custom or []):
+        out.append({"slug": f"cat:{i}", "label": c["label"], "group": "Categorías propias"})
+    return out

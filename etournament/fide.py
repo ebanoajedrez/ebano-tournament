@@ -57,6 +57,11 @@ def parse_search_html(html: str, limit: int = 30) -> list[dict]:
     return out
 
 
+def _espanoles_primero(players: list[dict]) -> list[dict]:
+    """Los jugadores de España (ESP) primero; el resto detrás, en el orden que da la FIDE."""
+    return sorted(players, key=lambda p: 0 if (p.get("fed") or "").strip().upper() == "ESP" else 1)
+
+
 def buscar(q: str, limit: int = 25) -> tuple[list[dict], str]:
     """Busca por apellidos y nombre. Devuelve (candidatos, aviso)."""
     raw = (q or "").strip()
@@ -79,11 +84,11 @@ def buscar(q: str, limit: int = 25) -> tuple[list[dict], str]:
         players = parse_search_html(html, limit=limit)
         if players:
             db.cache_fide_players(players)
-            return players, ""
+            return _espanoles_primero(players), ""
     cached = db.search_fide_cache(raw, limit=limit)
     if cached:
         notice = "Sin conexión con la FIDE: resultados de la caché local." if last_err else ""
-        return cached, notice
+        return _espanoles_primero(cached), notice
     if last_err:
         return [], "No se pudo consultar la FIDE. Revisa la conexión o rellena los datos a mano."
     return [], "Sin resultados."

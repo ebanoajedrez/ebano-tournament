@@ -270,7 +270,8 @@ def _rank_group(group: list[int], tbs: list[str], values: dict, recs: dict) -> l
 
 def compute_standings(t: dict, entries: list[dict], pairings: list[dict],
                       tiebreaks: list[str] | None = None,
-                      filter_slug: str | None = None) -> list[dict]:
+                      filter_slug: str | None = None,
+                      custom: list[dict] | None = None) -> list[dict]:
     """Clasificación ordenada con desempates.
 
     Cada fila: position, entry, score, tbs (dict), colors (str), opponents (list), category.
@@ -287,7 +288,8 @@ def compute_standings(t: dict, entries: list[dict], pairings: list[dict],
 
     ids = [e["id"] for e in entries]
     if filter_slug and filter_slug not in ("todos", ""):
-        ids = [eid for eid in ids if categories.matches(recs[eid]["entry"], filter_slug, season)]
+        ids = [eid for eid in ids
+               if categories.matches(recs[eid]["entry"], filter_slug, season, custom)]
 
     # Agrupar por puntuación
     by_score: dict[float, list[int]] = {}
@@ -328,15 +330,15 @@ def compute_standings(t: dict, entries: list[dict], pairings: list[dict],
             "colors": "".join(colors),
             "opponents": opps,
             "category": categories.age_group_label(rec["entry"], season),
-            "labels": categories.labels(rec["entry"], season),
+            "labels": categories.labels(rec["entry"], season, custom),
         })
     return rows
 
 
-def filter_groups() -> list[dict]:
-    """Agrupa los filtros para menús desplegables."""
+def filter_groups(custom: list[dict] | None = None) -> list[dict]:
+    """Agrupa los filtros (incorporados + categorías propias) para menús desplegables."""
     groups: dict[str, list[dict]] = {}
-    for f in categories.FILTERS:
+    for f in categories.filters_all(custom):
         groups.setdefault(f["group"], []).append(f)
     return [{"name": k, "items": v} for k, v in groups.items()]
 
