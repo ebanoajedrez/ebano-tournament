@@ -439,7 +439,7 @@ def test_exportar_estatico_y_url_permanente(client):
     assert {"index.html", "clasificacion.html", "proximas.html", "jugadores.html", "cuadro.html",
             "ronda-1.html", "estilo.css", "icono.png", "bandera-fide.svg"}.issubset(files.keys())
     jug_html = files["jugadores.html"].decode("utf-8")
-    assert 'src="bandera-fide.svg"' in jug_html and '/static/bandera-fide.svg' not in jug_html
+    assert 'src="bandera-fide.svg' in jug_html and '/static/bandera-fide.svg' not in jug_html
     assert files["bandera-fide.svg"].lstrip().startswith(b"<?xml")  # SVG original de la FIDE
     for n, b in files.items():
         if n.endswith(".html"):

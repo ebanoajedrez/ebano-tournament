@@ -41,7 +41,7 @@ def url_permanente(repo: str, token: str) -> str:
     return f"https://{owner.strip().lower()}.github.io/{name.strip()}/{token}/"
 
 
-def _reescribir(html: str, token: str, cuando: str) -> str:
+def _reescribir(html: str, token: str, cuando: str, version: str = "") -> str:
     """Convierte los enlaces /p/<token>/... en ficheros relativos para la copia estática."""
     tk = re.escape(token)
     html = re.sub(rf'href="/p/{tk}/ronda/(\d+)"', r'href="ronda-\1.html"', html)
@@ -50,9 +50,10 @@ def _reescribir(html: str, token: str, cuando: str) -> str:
                     ("/jugadores", "jugadores.html"), ("/cuadro", "cuadro.html")):
         html = html.replace(f'href="/p/{token}{suf}', f'href="{fn}')
     html = html.replace(f'href="/p/{token}"', 'href="index.html"')
-    html = re.sub(r"/static/app\.css(\?v=[^\"]*)?", "estilo.css", html)
-    html = re.sub(r"/static/icono\.png(\?v=[^\"]*)?", "icono.png", html)
-    html = re.sub(r"/static/bandera-fide\.svg(\?v=[^\"]*)?", "bandera-fide.svg", html)
+    q = f"?v={version}" if version else ""  # rompe la caché del CDN de Pages en cada publicación
+    html = re.sub(r"/static/app\.css(\?v=[^\"]*)?", f"estilo.css{q}", html)
+    html = re.sub(r"/static/icono\.png(\?v=[^\"]*)?", f"icono.png{q}", html)
+    html = re.sub(r"/static/bandera-fide\.svg(\?v=[^\"]*)?", f"bandera-fide.svg{q}", html)
     html = re.sub(r'<script src="/static/app\.js\?v=[^"]*"></script>', "", html)
     html = html.replace("</head>", '<meta http-equiv="refresh" content="60"></head>', 1)
     aviso = (
@@ -81,7 +82,9 @@ def exportar_estatico(t: dict, entries: list[dict], base_url: str) -> dict[str, 
         pages[f"ronda-{n}.html"] = f"/ronda/{n}"
     for e in entries:
         pages[f"jugador-{e['id']}.html"] = f"/jugador/{e['id']}"
-    cuando = datetime.now().strftime("%d/%m/%Y %H:%M")
+    ahora = datetime.now()
+    cuando = ahora.strftime("%d/%m/%Y %H:%M")
+    version = ahora.strftime("%Y%m%d%H%M")
     files: dict[str, bytes] = {}
     with httpx.Client(base_url=base_url, timeout=40, follow_redirects=True) as c:
         css = c.get("/static/app.css").content
@@ -91,7 +94,7 @@ def exportar_estatico(t: dict, entries: list[dict], base_url: str) -> dict[str, 
             r = c.get(f"/p/{token}{path}")
             if r.status_code != 200:
                 continue
-            files[name] = _reescribir(r.text, token, cuando).encode("utf-8")
+            files[name] = _reescribir(r.text, token, cuando, version).encode("utf-8")
     files["estilo.css"] = css
     files["icono.png"] = icono
     files["bandera-fide.svg"] = bandera_fide
