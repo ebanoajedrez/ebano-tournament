@@ -1,8 +1,0 @@
-{% set cur_tab = tab|default('inicio') %}
-<div class="tabs">
-  <a href="/p/{{ t.token }}" class="{{ 'active' if cur_tab == 'inicio' else '' }}">Inicio</a>
-  <a href="/p/{{ t.token }}/clasificacion" class="{{ 'active' if cur_tab == 'clasificacion' else '' }}">Clasificación</a>
-  <a href="/p/{{ t.token }}/proximas" class="{{ 'active' if cur_tab == 'proximas' else '' }}">Próxima ronda</a>
-  <a href="/p/{{ t.token }}/jugadores" class="{{ 'active' if cur_tab == 'jugadores' else '' }}">Jugadores</a>
-  <a href="/p/{{ t.token }}/cuadro" class="{{ 'active' if cur_tab == 'cuadro' else '' }}">Cuadro</a>
-</div>

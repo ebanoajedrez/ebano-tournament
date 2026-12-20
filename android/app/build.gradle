@@ -40,6 +40,10 @@ android {
 chaquopy {
     defaultConfig {
         version = "3.12"
+        // Python 3.12 del host para construir los requisitos (p. ej. `uv python install 3.12`)
+        def py312 = new File(System.getProperty("user.home"), ".local/share/uv/python/cpython-3.12-linux-x86_64-gnu/bin/python3.12")
+        if (System.getenv("CHAQUOPY_PYTHON")) buildPython(System.getenv("CHAQUOPY_PYTHON"))
+        else if (py312.exists()) buildPython(py312.absolutePath)
         pip {
             install("fastapi")
             install("uvicorn")

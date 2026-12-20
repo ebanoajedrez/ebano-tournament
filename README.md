@@ -10,6 +10,23 @@ Funciona **sin Internet** en el portátil del árbitro; el enlace público es op
 - Motor de emparejamiento: [bbpPairings](https://github.com/BieremaBoyzProgramming/bbpPairings) v6.0.0 (Apache-2.0)
 - Reglas: FIDE C.04 (sistemas suizos, edición 2026) y C.07 (desempates, 2026)
 
+## Descargas (v0.8.7)
+
+Todas las versiones están en [Releases](https://github.com/ebanoajedrez/ebano-tournament/releases/tag/v0.8.7):
+
+| Plataforma | Fichero |
+|---|---|
+| **Windows** | [`EbanoTournament-Setup-0.8.7.exe`](https://github.com/ebanoajedrez/ebano-tournament/releases/download/v0.8.7/EbanoTournament-Setup-0.8.7.exe) (instalador) · [`EbanoTournament-windows-x86_64.zip`](https://github.com/ebanoajedrez/ebano-tournament/releases/download/v0.8.7/EbanoTournament-windows-x86_64.zip) (portátil, sin instalar) |
+| **Linux** | [`EbanoTournament-0.8.7-x86_64.AppImage`](https://github.com/ebanoajedrez/ebano-tournament/releases/download/v0.8.7/EbanoTournament-0.8.7-x86_64.AppImage) (doble clic) · `EbanoTournament-linux-x86_64.tar.gz` · `EbanoTournament-linux-instalar.sh` (acceso en el menú) |
+| **Android** | [`EbanoTournament-0.8.7-android.apk`](https://github.com/ebanoajedrez/ebano-tournament/releases/download/v0.8.7/EbanoTournament-0.8.7-android.apk) (Android 7+, ARM64 y x86_64; permite orígenes desconocidos) |
+
+La versión de **Android** es el mismo ÉbanoTournament dentro de una app nativa: Python 3.12 embebido
+(Chaquopy) que levanta el servidor en `127.0.0.1` y una WebView que abre la administración, con
+bbpPairings compilado para Android. Se construye con `bash scripts/android-prep.sh` y Gradle
+(ver [`android/README.md`](android/README.md)). En Android no hay túnel temporal (cloudflared no existe
+allí); la copia pública de GitHub Pages sí se puede publicar poniendo el repositorio y el token en
+«QR / Publicar».
+
 ## Arranque rápido
 
 ```bash

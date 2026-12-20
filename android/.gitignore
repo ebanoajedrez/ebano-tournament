@@ -1,0 +1,7 @@
+.gradle/
+local.properties
+app/build/
+build/
+app/src/main/python/etournament/
+app/src/main/assets/etournament/
+app/src/main/jniLibs/
