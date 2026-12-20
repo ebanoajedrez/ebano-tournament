@@ -454,8 +454,9 @@ def test_exportar_estatico_y_url_permanente(client):
 def test_banderas_categorias_propias_y_fide_esp_primero(client):
     from etournament import categories, fide, flags
 
-    assert flags.bandera("ESP") == "🇪🇸" and flags.bandera("FRA") == "🇫🇷" and flags.bandera("") == ""
-    assert flags.bandera("XXX") == ""
+    assert flags.bandera("ESP") == "🇪🇸" and flags.bandera("FRA") == "🇫🇷"
+    assert flags.bandera("") == "🏳️" and flags.bandera("FID") == "🏳️"
+    assert flags.bandera("XXX") == "🏳️"  # federación desconocida → bandera FIDE
     orden = fide._espanoles_primero([{"fed": "FRA"}, {"fed": "ESP"}, {"fed": "GER"}, {"fed": "ESP"}])
     assert [p["fed"] for p in orden] == ["ESP", "ESP", "FRA", "GER"]
 
@@ -497,3 +498,41 @@ def test_banderas_categorias_propias_y_fide_esp_primero(client):
     r = client.post(f"/admin/torneo/{tid}/categorias", data={"texto": "Malo | inventado | 3"})
     assert r.status_code == 200 and "Tipo desconocido" in r.text
     assert [c["label"] for c in categories.load_custom(tid)] == ["+50", "Maestros", "Sub-14"]
+
+
+def test_clasificaciones_por_categoria_activadas_y_acumulativas(client):
+    from etournament import categories
+
+    tid = _crear_torneo(client, "suizo", "2")
+    _add_player(client, tid, "SUB12, Uno", "1700", birth_year="2014", fed="ESP")    # 12 años → sub-14/16/18
+    _add_player(client, tid, "SUB16, Dos", "1600", birth_year="2011", fed="ESP")    # 15 años → sub-16/18
+    _add_player(client, tid, "SUB18, Tres", "1500", birth_year="2009", fed="FRA")   # 17 años → sub-18
+    _add_player(client, tid, "ADULTA, Cuatro", "1900", fed="ESP")                   # sin año → absoluto
+    token = db.get_tournament(tid)["token"]
+
+    en = categories.load_enabled(tid)
+    assert "sub-16" in en and "femenino" in en and "sub-2000" not in en
+
+    client.post(f"/admin/torneo/{tid}/emparejar")
+    r = client.get(f"/p/{token}")
+    assert r.status_code == 200 and "Clasificación por categorías" in r.text
+    assert "Sub-14" in r.text and "Sub-16" in r.text and "Sub-18" in r.text
+    assert "Veteranos +65" not in r.text and "Elo sub-2000" not in r.text
+
+    # acumulativa: el sub-12 (12 años) también sale en la clasificación sub-16
+    r = client.get(f"/p/{token}/clasificacion?cat=sub-16")
+    assert r.status_code == 200
+    assert "SUB12, Uno" in r.text and "SUB16, Dos" in r.text
+    assert "SUB18, Tres" not in r.text and "ADULTA, Cuatro" not in r.text
+    r = client.get(f"/p/{token}/clasificacion?cat=sub-18")
+    assert all(n in r.text for n in ("SUB12, Uno", "SUB16, Dos", "SUB18, Tres"))
+    assert "ADULTA, Cuatro" not in r.text
+
+    # cambiar las clasificaciones activadas (solo sub-16 y femenino)
+    r = client.post(f"/admin/torneo/{tid}/categorias", data={"activar": "1", "cats": ["sub-16", "femenino"]})
+    assert r.status_code == 200
+    assert categories.load_enabled(tid) == ["sub-16", "femenino"]
+    r = client.get(f"/admin/torneo/{tid}/clasificacion")
+    assert 'value="sub-16"' in r.text and 'value="sub-18"' not in r.text
+    r = client.get(f"/p/{token}")
+    assert "Sub-16" in r.text and "Veteranos +65" not in r.text

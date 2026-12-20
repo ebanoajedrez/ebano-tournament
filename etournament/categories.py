@@ -40,6 +40,37 @@ CUSTOM_KINDS = {
     "elo_max": "Elo máximo (excluye sin Elo)",
 }
 
+# categorías incorporadas que se ofrecen por defecto como clasificaciones del torneo
+DEFAULT_ENABLED = ["sub-8", "sub-10", "sub-12", "sub-14", "sub-16", "sub-18",
+                   "veterano-50", "veterano-65", "femenino"]
+
+
+def load_enabled(tid: int | None) -> list[str]:
+    """Clasificaciones (categorías incorporadas) activadas en el torneo."""
+    if not tid:
+        return list(DEFAULT_ENABLED)
+    try:
+        from . import db
+
+        raw = db.get_setting(f"cats_on_{int(tid)}", "")
+        if raw == "":
+            return list(DEFAULT_ENABLED)
+        data = json.loads(raw)
+    except Exception:
+        return list(DEFAULT_ENABLED)
+    if not isinstance(data, list):
+        return list(DEFAULT_ENABLED)
+    valid = {f["slug"] for f in FILTERS}
+    return [s for s in data if isinstance(s, str) and s in valid]
+
+
+def save_enabled(tid: int, slugs: list[str]) -> None:
+    from . import db
+
+    valid = {f["slug"] for f in FILTERS if f["slug"] != "absoluto"}
+    db.set_setting(f"cats_on_{int(tid)}", json.dumps([s for s in slugs if s in valid]))
+
+
 # formas en que la gente escribe el tipo de regla
 _KIND_SYN = {
     "edad_min": "edad_min", "edad min": "edad_min", "edadmin": "edad_min", "mas de": "edad_min",
@@ -240,9 +271,12 @@ def filter_label(slug: str, custom: list[dict] | None = None) -> str:
     return (FILTER_BY_SLUG.get(slug) or {}).get("label", "Todos")
 
 
-def filters_all(custom: list[dict] | None = None) -> list[dict]:
-    """Filtros incorporados + categorías propias del torneo (slug cat:0, cat:1…)."""
-    out = list(FILTERS)
+def filters_all(custom: list[dict] | None = None, enabled: list[str] | None = None) -> list[dict]:
+    """Filtros incorporados (+ solo los activados) y categorías propias (slug cat:0, cat:1…)."""
+    out: list[dict] = []
+    for f in FILTERS:
+        if f["slug"] == "absoluto" or enabled is None or f["slug"] in enabled:
+            out.append(f)
     for i, c in enumerate(custom or []):
         out.append({"slug": f"cat:{i}", "label": c["label"], "group": "Categorías propias"})
     return out

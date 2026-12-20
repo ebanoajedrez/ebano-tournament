@@ -335,10 +335,10 @@ def compute_standings(t: dict, entries: list[dict], pairings: list[dict],
     return rows
 
 
-def filter_groups(custom: list[dict] | None = None) -> list[dict]:
-    """Agrupa los filtros (incorporados + categorías propias) para menús desplegables."""
+def filter_groups(custom: list[dict] | None = None, enabled: list[str] | None = None) -> list[dict]:
+    """Agrupa los filtros (incorporados activados + categorías propias) para menús desplegables."""
     groups: dict[str, list[dict]] = {}
-    for f in categories.filters_all(custom):
+    for f in categories.filters_all(custom, enabled):
         groups.setdefault(f["group"], []).append(f)
     return [{"name": k, "items": v} for k, v in groups.items()]
 

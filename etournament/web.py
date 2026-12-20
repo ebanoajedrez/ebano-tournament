@@ -843,9 +843,17 @@ def admin_categorias(request: Request, tid: int):
     if not t:
         return _err("/admin", "Torneo no encontrado.")
     cats = categories.load_custom(tid)
+    enabled = categories.load_enabled(tid)
+    grupos: dict[str, list[dict]] = {}
+    for f in categories.FILTERS:
+        if f["slug"] == "absoluto":
+            continue
+        grupos.setdefault(f["group"], []).append(
+            {"slug": f["slug"], "label": f["label"], "on": f["slug"] in enabled})
     return templates.TemplateResponse(request, "admin/categorias.html", {
         "t": t, "cats": cats, "texto": categories.custom_to_text(cats),
         "kinds": categories.CUSTOM_KINDS, "flash": _flash(request), "app_name": APP_NAME,
+        "grupos": [{"name": k, "opts": v} for k, v in grupos.items()],
         "ejemplos": "+50 | edad_min | 50\n+65 | edad_min | 65\nSub-2000 | elo_max | 2000\nSub-12 | edad_max | 11\nFemenino | femenino",
     })
 
@@ -856,6 +864,12 @@ async def admin_categorias_post(request: Request, tid: int):
     if not t:
         return _err("/admin", "Torneo no encontrado.")
     form = await request.form()
+    if form.get("activar"):
+        slugs = [str(s) for s in form.getlist("cats")]
+        categories.save_enabled(tid, slugs)
+        _auto_publicar(tid)
+        return _ok(f"/admin/torneo/{tid}/categorias",
+                   f"Clasificaciones por categoría activadas: {len(slugs)}.")
     texto = str(form.get("texto") or "")
     try:
         cats = categories.parse_custom_text(texto)
@@ -882,7 +896,7 @@ def admin_clasificacion(request: Request, tid: int, cat: str = "todos", hasta: i
     t["links"] = _public_urls(t)
     return templates.TemplateResponse(request, "admin/clasificacion.html", {
         "t": t, "rows": rows, "tbs": tbs, "tb_labels": tiebreaks.TIEBREAK_LABELS,
-        "filter_groups": tiebreaks.filter_groups(custom), "cat": cat or "todos",
+        "filter_groups": tiebreaks.filter_groups(custom, categories.load_enabled(tid)), "cat": cat or "todos",
         "cat_label": categories.filter_label(cat or "todos", custom), "flash": _flash(request),
         "app_name": APP_NAME, "entries": entries, "hasta": hasta if hasta and hasta < cur else 0,
         "cur": cur,
@@ -975,9 +989,26 @@ def pub_home(request: Request, token: str):
     standings = tiebreaks.compute_standings(t, entries, pairings, tbs)
     status, next_round = _status(t, entries)
     cur = int(t.get("current_round") or 0)
+    # clasificación por categorías activadas (sub-8 … sub-18, veteranos, femenino, Elo y propias).
+    # Son acumulativas: un sub-12 también entra en la clasificación sub-14, sub-16 y sub-18.
+    season = _season(t)
+    custom = categories.load_custom(t["id"])
+    enabled = categories.load_enabled(t["id"])
+    cat_tops = []
+    if cur > 0 and standings:
+        for f in categories.filters_all(custom, enabled):
+            if f["slug"] == "absoluto":
+                continue
+            filtradas = [r for r in standings
+                         if categories.matches(r["entry"], f["slug"], season, custom)]
+            if filtradas:
+                cat_tops.append({"slug": f["slug"], "label": f["label"], "group": f["group"],
+                                 "rows": [{"position": i + 1, "entry": r["entry"], "score": r["score"]}
+                                          for i, r in enumerate(filtradas[:3])]})
     return templates.TemplateResponse(request, "public/home.html", {
         "t": t, "entries": entries, "top": standings[:5], "status": status, "cur": cur,
         "next_round": next_round, "total_entries": len(entries), "app_name": APP_NAME,
+        "cat_tops": cat_tops,
         "last_complete": (cur > 0 and db.round_complete(t["id"], cur)),
     })
 
@@ -997,7 +1028,7 @@ def pub_clasificacion(request: Request, token: str, cat: str = "todos", hasta: i
     rows = tiebreaks.compute_standings(t, entries, pairings, tbs, cat or "todos", custom=custom)
     return templates.TemplateResponse(request, "public/clasificacion.html", {
         "t": t, "rows": rows, "tbs": tbs, "tb_labels": tiebreaks.TIEBREAK_LABELS,
-        "filter_groups": tiebreaks.filter_groups(custom), "cat": cat or "todos",
+        "filter_groups": tiebreaks.filter_groups(custom, categories.load_enabled(t["id"])), "cat": cat or "todos",
         "cat_label": categories.filter_label(cat or "todos", custom), "app_name": APP_NAME,
         "entries": entries, "cur": cur, "hasta": hasta if hasta and hasta < cur else 0,
     })

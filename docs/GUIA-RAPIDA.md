@@ -62,6 +62,16 @@ En el torneo → **Byes y retiradas** hay una tabla con todos los jugadores y to
   como filtros en la clasificación (admin y pública).
 - El buscador FIDE muestra **primero los jugadores de España** y después el resto.
 
+## 2 quinquies. Clasificaciones por categoría (activables) y orden de las etiquetas
+- En **Torneo → Categorías** hay casillas para elegir qué **clasificaciones por categoría** tendrá el torneo
+  (Sub-8…Sub-18, Veteranos +50/+65, Femenino, tramos de Elo). Por defecto: Sub-8 a Sub-18, veteranos y femenino.
+  Se puede hacer antes de inscribir jugadores.
+- Son **acumulativas**: un sub-12 cuenta también en sub-14, sub-16 y sub-18. La página pública (portada) muestra
+  el podio de cada categoría activada con enlace a su clasificación completa (`?cat=sub-16`); el desplegable de
+  clasificación (admin y pública) solo ofrece las categorías activadas más las propias.
+- Junto al nombre, el orden es: **tarjeta de titulación**, **bandera** (FIDE 🏳️ si no tiene federación) y **nombre**.
+  Título, federación, club y el resto se cambian en «Editar ficha» de cada jugador.
+
 ## 3. Emparejar y pasar resultados
 - *Emparejar ronda N* (botón dorado). El suizo usa bbpPairings (holandés FIDE 2026); la liga genera su calendario Berger con colores equilibrados.
 - En la ronda: introducir resultados (1-0, 0-1, ½-½, 1-0/0-1 por incomparecencia) y **Guardar resultados**.

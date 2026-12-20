@@ -46,13 +46,11 @@ def _emoji_iso2(iso2: str) -> str:
 
 
 def bandera(fed: str | None) -> str:
-    """Emoji de bandera para un código FIDE (ESP → 🇪🇸). Vacío si no se conoce."""
+    """Emoji de bandera para un código FIDE (ESP → 🇪🇸). Sin federación (o FIDE) → bandera FIDE."""
     code = (fed or "").strip().upper()
-    if not code:
-        return ""
+    if not code or code == "FID":
+        return "\U0001F3F3\uFE0F"  # bandera FIDE (blanca)
     if code in _TAG_FLAGS:
         return _TAG_FLAGS[code]
-    if code == "FID":
-        return "\U0001F3F3\uFE0F"
     iso2 = _FED_ISO2.get(code) or (code if len(code) == 2 else "")
-    return _emoji_iso2(iso2)
+    return _emoji_iso2(iso2) or "\U0001F3F3\uFE0F"

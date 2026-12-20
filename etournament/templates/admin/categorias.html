@@ -13,6 +13,27 @@
   de cada jugador. Aquí puedes añadir <b>categorías propias</b> con tus propias reglas: una por línea,
   con el formato <code>Etiqueta | tipo | valor</code>.
 </p>
+<div class="card">
+  <h2 style="margin-top:0">Clasificaciones por categoría que quieres en este torneo</h2>
+  <p class="muted small" style="max-width:860px">Marca las clasificaciones que quieres que salgan en la página pública
+    y en el desplegable de clasificación. Son <b>acumulativas</b>: un sub-12 entra también en sub-14, sub-16 y sub-18
+    (además de la clasificación general). Se puede cambiar cuando quieras, también antes de inscribir jugadores.</p>
+  <form method="post" action="/admin/torneo/{{ t.id }}/categorias">
+    <input type="hidden" name="activar" value="1">
+    {% for g in grupos %}
+      <div style="margin-bottom:8px">
+        <b class="small">{{ g.name }}</b>
+        <div class="row" style="gap:6px 16px;margin-top:4px">
+          {% for f in g.opts %}
+          <label class="check"><input type="checkbox" name="cats" value="{{ f.slug }}" {% if f.on %}checked{% endif %}> <span>{{ f.label }}</span></label>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+    <button class="btn primary" type="submit">Guardar clasificaciones</button>
+  </form>
+</div>
+
 <div class="grid two">
   <div class="card">
     <h2 style="margin-top:0">Categorías propias</h2>
