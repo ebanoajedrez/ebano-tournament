@@ -520,13 +520,13 @@ def test_clasificaciones_por_categoria_activadas_y_acumulativas(client):
     token = db.get_tournament(tid)["token"]
 
     en = categories.load_enabled(tid)
-    assert "sub-16" in en and "femenino" in en and "sub-2000" not in en
+    assert "sub-16" in en and "femenino" in en and "sub-2000" in en and "2200+" not in en
 
     client.post(f"/admin/torneo/{tid}/emparejar")
     r = client.get(f"/p/{token}")
     assert r.status_code == 200 and "Clasificación por categorías" in r.text
     assert "Sub-14" in r.text and "Sub-16" in r.text and "Sub-18" in r.text
-    assert "Veteranos +65" not in r.text and "Elo sub-2000" not in r.text
+    assert "Veteranos +65" not in r.text and "Elo 2200 o más" not in r.text
 
     # acumulativa: el sub-12 (12 años) también sale en la clasificación sub-16
     r = client.get(f"/p/{token}/clasificacion?cat=sub-16")
@@ -923,8 +923,8 @@ def test_puntos_antes_de_la_ronda_en_emparejamientos(client):
         html = client.get(url).text
         assert 'title="Puntos antes de esta ronda">1.0</span>' in html, url
         assert 'title="Puntos antes de esta ronda">0.0</span>' in html, url
-        i = html.index(f'<b>{ganador["name"]}</b>')
-        assert "1.0" in html[i:i + 220], url
+        i = html.index(f'{ganador["name"]}</b>')
+        assert 'title="Puntos antes de esta ronda">1.0<' in html[i:i + 320], url
     # en la ronda 1 todos llevaban 0.0
     assert 'title="Puntos antes de esta ronda">0.0</span>' in client.get(f"/p/{token}/ronda/1").text
     # el PDF también lleva las columnas de puntos antes de la ronda
@@ -940,7 +940,8 @@ def test_teclas_rapidas_y_revisar_no_comparecidos(client):
     rows1 = [p for p in db.list_pairings(tid, 1) if not p["bye_type"]]
     ronda = client.get(f"/admin/torneo/{tid}/ronda/1").text
     assert "Teclas rápidas" in ronda and "<kbd>1</kbd>" in ronda and "<kbd>6</kbd>" in ronda
-    assert "1 · 1-0" in ronda and "6 · − −" in ronda and 'value="0-0"' in ronda
+    assert "1 · 1-0" not in ronda  # sin número de tecla delante en las opciones
+    assert ">1-0</option>" in ronda and ">− −</option>" in ronda and 'value="0-0"' in ronda
     js = client.get("/static/app.js").text
     assert "TECLAS" in js and '"4": "1-0F"' in js and '"6": "0-0"' in js
     # resultados: mesa 1 normal, mesa 2 doble incomparecencia
@@ -967,3 +968,42 @@ def test_teclas_rapidas_y_revisar_no_comparecidos(client):
     r2 = client.get(f"/admin/torneo/{tid}/revisar-no-comparecidos").text
     assert ausente_w["name"] not in r2   # el retirado ya no aparece
     assert ausente_b["name"] in r2        # el del bye 0 sigue en la lista hasta emparejar la ronda 2
+
+
+def test_ficha_en_ronda_y_categorias_de_elo(client):
+    from etournament import categories
+
+    tid = _crear_torneo(client, "suizo", "3")
+    for n, r, by in [("ALTO, Uno", "1950", "1990"), ("MEDIO, Dos", "1750", "1990"),
+                     ("BAJO, Tres", "1550", "1990"), ("NINA, Cuatro", "1700", "2016")]:
+        _add_player(client, tid, n, r, birth_year=by)
+    client.post(f"/admin/torneo/{tid}/emparejar")
+    ronda = client.get(f"/admin/torneo/{tid}/ronda/1").text
+    assert 'data-ficha-click="jug-' in ronda and '<dialog class="modal" id="jug-' in ronda
+    assert "/partida/" in ronda and 'name="result" data-autosubmit' in ronda
+    # cambiar un resultado desde la ficha del jugador
+    p = [x for x in db.list_pairings(tid, 1) if not x["bye_type"]][0]
+    client.post(f"/admin/torneo/{tid}/partida/{p['id']}/resultado", data={"result": "1-0"})
+    p2 = next(x for x in db.list_pairings(tid, 1) if x["id"] == p["id"])
+    assert p2["result"] == "1-0"
+    # categorías de Elo activadas por defecto y ordenadas por encima de las de edad
+    en = set(categories.load_enabled(tid))
+    assert {"sub-2000", "sub-1800", "sub-1600", "sin-elo"} <= en
+    cat = client.get(f"/admin/torneo/{tid}/categorias").text
+    assert cat.index("Elo sub-2000") < cat.index("Sub-8")
+    assert "Acceder a podios de categorías superiores" in cat
+    # acumulativo por defecto: la sub-12 (10 años) entra en sub-16; el 1750 en sub-2000
+    entries = {e["name"]: e for e in db.list_entries(tid)}
+    nina, medio = entries["NINA, Cuatro"], entries["MEDIO, Dos"]
+    assert categories.matches(nina, "sub-12", 2026) and categories.matches(nina, "sub-16", 2026)
+    assert categories.matches(medio, "sub-2000", 2026) and categories.matches(medio, "sub-1800", 2026)
+    # desmarcando «podios superiores» cada uno solo en su categoría
+    client.post(f"/admin/torneo/{tid}/categorias", data={
+        "activar": "1", "cats": ["sub-12", "sub-16", "sub-1800", "sub-2000"]})
+    assert not categories.matches(nina, "sub-16", 2026) and categories.matches(nina, "sub-12", 2026)
+    assert not categories.matches(medio, "sub-2000", 2026) and categories.matches(medio, "sub-1800", 2026)
+    # y se vuelve a activar
+    client.post(f"/admin/torneo/{tid}/categorias", data={
+        "activar": "1", "super": "1", "cats": ["sub-12", "sub-16", "sub-1800", "sub-2000"]})
+    assert categories.matches(nina, "sub-16", 2026)
+    assert "Acceder a podios" in client.get(f"/admin/torneo/{tid}/categorias").text

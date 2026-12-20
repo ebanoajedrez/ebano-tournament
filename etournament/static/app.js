@@ -330,6 +330,14 @@
     });
   })();
 
+  // ---------- Pulsar el nombre en la ronda: ver sus emparejamientos y cambiar resultados ----------
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest ? ev.target.closest('[data-ficha-click]') : null;
+    if (!el) return;
+    var dlg = document.getElementById(el.getAttribute('data-ficha-click'));
+    if (dlg && dlg.showModal) { try { dlg.showModal(); } catch (e) {} }
+  });
+
   // ---------- Doble clic en el nombre del jugador: abrir ficha para editar ----------
   document.addEventListener('dblclick', function (ev) {
     var el = ev.target.closest ? ev.target.closest('[data-ficha]') : null;

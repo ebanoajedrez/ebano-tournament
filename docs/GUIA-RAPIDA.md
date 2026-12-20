@@ -152,6 +152,17 @@ la tabla de cada ronda lleva columnas **Pts** junto a Blancas y Negras. En la ro
   (no se le empareja más, sus rondas pendientes cuentan 0) o **Bye 0 en la ronda N+1** (descansa esa ronda sin
   puntos y sigue después). Se aplica todo junto y vuelve al panel.
 
+## 2 sedecies. Ficha del jugador en la ronda, categorías de Elo y podios superiores
+- En los emparejamientos de cada ronda (administración) **pulsa en el nombre de un jugador**: se abre su ficha
+  con sus partidas ronda a ronda (color, rival, puntos antes, resultado) y un desplegable para **cambiar
+  cualquier resultado** (se guarda solo y republica). El desplegable de resultados ya no lleva números de tecla
+  delante (`1-0`, `½-½`, `0-1`, `+ −`, `− +`, `− −`); las teclas 1-6 siguen funcionando y saltan a la siguiente mesa.
+- En **Torneo → Categorías** se pueden activar las de **Elo** (sub-2000, sub-1800, sub-1600, sin Elo, 2000+, 2200+):
+  por defecto quedan activadas sub-2000, sub-1800, sub-1600 y sin Elo; no salen como etiqueta en la ficha, solo
+  como clasificación. Las de Elo van **por encima** de las de sub-edad en la lista y en los desplegables.
+- Casilla **«Acceder a podios de categorías superiores»** (marcada por defecto): un sub-12 entra también en los
+  podios sub-14/16/18 y un 1600 en sub-1800 y sub-2000. Si se desmarca, cada jugador sale solo en su categoría.
+
 ## 3. Emparejar y pasar resultados
 - *Emparejar ronda N* (botón dorado). El suizo usa bbpPairings (holandés FIDE 2026); la liga genera su calendario Berger con colores equilibrados.
 - En la ronda: introducir resultados (1-0, 0-1, ½-½, 1-0/0-1 por incomparecencia) y **Guardar resultados**.

@@ -16,8 +16,9 @@
 <div class="card">
   <h2 style="margin-top:0">Clasificaciones por categoría que quieres en este torneo</h2>
   <p class="muted small" style="max-width:860px">Marca las clasificaciones que quieres que salgan en la página pública
-    y en el desplegable de clasificación. Son <b>acumulativas</b>: un sub-12 entra también en sub-14, sub-16 y sub-18
-    (además de la clasificación general). Se puede cambiar cuando quieras, también antes de inscribir jugadores.</p>
+    y en el desplegable de clasificación. Se puede cambiar cuando quieras, también antes de inscribir jugadores.
+    Las de <b>Elo</b> (sub-2000, sub-1800, sub-1600…) van primero, por encima de las de sub-edad;
+    las de Elo no se muestran como etiqueta en la ficha del jugador, solo como clasificación.</p>
   <form method="post" action="/admin/torneo/{{ t.id }}/categorias">
     <input type="hidden" name="activar" value="1">
     {% for g in grupos %}
@@ -30,7 +31,11 @@
         </div>
       </div>
     {% endfor %}
-    <button class="btn primary" type="submit">Guardar clasificaciones</button>
+    <hr style="border:none;border-top:1px solid var(--line);margin:12px 0">
+    <label class="check"><input type="checkbox" name="super" value="1" {% if super_podios %}checked{% endif %}>
+      <span><b>Acceder a podios de categorías superiores</b> — un sub-12 entra también en los podios sub-14, sub-16 y sub-18;
+      un jugador de 1600 entra en sub-1800 y sub-2000 (acumulativo). Desmárcalo si cada uno debe salir solo en su categoría.</span></label>
+    <div style="margin-top:10px"><button class="btn primary" type="submit">Guardar clasificaciones</button></div>
   </form>
 </div>
 

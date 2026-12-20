@@ -131,6 +131,31 @@ def _url_limpia(raw: str) -> str:
     return ("https://" + u)[:500]
 
 
+def _ficha_jugador(t: dict, entry: dict, emap: dict, rec: dict, pairings: list[dict],
+                   last_round: int, season: int) -> dict:
+    """Ficha de un jugador para el diálogo de la ronda: sus emparejamientos ronda a ronda,
+    los puntos antes de cada ronda y el id de cada partida para poder cambiar el resultado."""
+    eid = entry["id"]
+    propias = sorted([p for p in pairings if p.get("white_id") == eid or p.get("black_id") == eid],
+                     key=lambda x: (int(x["round"]), 1 if x.get("bye_type") else 0))
+    filas = []
+    antes = 0.0
+    for p in propias:
+        r = int(p["round"])
+        pts = float((rec.get("pts") or {}).get(r) or 0)
+        if p.get("bye_type"):
+            etiqueta = {"PAB": "PAB (½)", "HALF": "Bye ½", "LBYE": "Bye liga"}.get(p["bye_type"], "Bye 0")
+            filas.append({"round": r, "color": "—", "opp": None, "bye": etiqueta, "antes": antes,
+                          "res_txt": etiqueta, "pid": None, "result": ""})
+        else:
+            es_blanca = p.get("white_id") == eid
+            opp = emap.get(p.get("black_id") if es_blanca else p.get("white_id"))
+            filas.append({"round": r, "color": "Blancas" if es_blanca else "Negras", "opp": opp, "bye": "",
+                          "antes": antes, "res_txt": "", "pid": p.get("id"), "result": p.get("result") or ""})
+        antes += pts
+    return {"entry": entry, "labels": categories.labels(entry, season), "total": round(antes, 2), "filas": filas}
+
+
 def _puntos_antes(t: dict, entries: list[dict], pairings: list[dict], ronda: int) -> dict[int, float]:
     """Puntos que llevaba cada jugador antes de empezar la ronda indicada (para revisar los emparejamientos)."""
     if ronda <= 1:
@@ -863,8 +888,21 @@ def admin_ronda(request: Request, tid: int, n: int):
             view.append({"p": p, "white": emap.get(p["white_id"]), "black": emap.get(p["black_id"]),
                          "w_pts": pts_map.get(p["white_id"], 0.0), "b_pts": pts_map.get(p["black_id"], 0.0),
                          "bye": "", "result": p["result"]})
+    pairings_all = db.list_pairings(tid)
+    recs, last_round = tiebreaks.build_records(t, entries, pairings_all)
+    season = _season(t)
+    vistos: set[int] = set()
+    fichas = []
+    for rv in view:
+        if rv.get("bye"):
+            continue
+        for quien in (rv.get("white"), rv.get("black")):
+            if quien and quien["id"] not in vistos:
+                vistos.add(quien["id"])
+                fichas.append(_ficha_jugador(t, quien, emap, recs.get(quien["id"]) or {}, pairings_all,
+                                             last_round, season))
     return templates.TemplateResponse(request, "admin/ronda.html", {
-        "t": t, "n": n, "view": view, "entries": entries, "cur": cur,
+        "t": t, "n": n, "view": view, "entries": entries, "cur": cur, "fichas": fichas,
         "complete": bool(rows) and db.round_complete(tid, n), "rows": rows,
         "valid_results": VALID_RESULTS, "result_labels": RESULT_LABELS,
         "flash": _flash(request), "app_name": APP_NAME, "rounds_menu": _rounds_menu(t),
@@ -944,6 +982,23 @@ async def admin_revisar_nc_post(request: Request, tid: int):
     return _ok(f"/admin/torneo/{tid}", "; ".join(partes) if partes else "Todos siguen en el torneo.")
 
 
+@app.post("/admin/torneo/{tid}/partida/{pid}/resultado")
+async def admin_partida_resultado(request: Request, tid: int, pid: int):
+    t = db.get_tournament(tid)
+    if not t:
+        return _err("/admin", "Torneo no encontrado.")
+    p = next((x for x in db.list_pairings(tid) if x["id"] == pid and not x.get("bye_type")), None)
+    if not p:
+        return _err(f"/admin/torneo/{tid}", "Partida no encontrada.")
+    form = await request.form()
+    val = str(form.get("result") or "").strip()
+    if val not in VALID_RESULTS:
+        return _err(f"/admin/torneo/{tid}/ronda/{p['round']}", "Resultado no válido.")
+    db.set_result(pid, val)
+    _auto_publicar(tid)
+    return _ok(f"/admin/torneo/{tid}/ronda/{p['round']}", "Resultado actualizado.")
+
+
 @app.post("/admin/torneo/{tid}/ronda/{n}/deshacer")
 def admin_deshacer(tid: int, n: int):
     t = db.get_tournament(tid)
@@ -975,6 +1030,7 @@ def admin_categorias(request: Request, tid: int):
     return templates.TemplateResponse(request, "admin/categorias.html", {
         "t": t, "cats": cats, "texto": categories.custom_to_text(cats),
         "kinds": categories.CUSTOM_KINDS, "flash": _flash(request), "app_name": APP_NAME,
+        "super_podios": categories.load_super(tid),
         "grupos": [{"name": k, "opts": v} for k, v in grupos.items()],
         "ejemplos": "+50 | edad_min | 50\n+65 | edad_min | 65\nSub-2000 | elo_max | 2000\nSub-12 | edad_max | 11\nFemenino | femenino",
     })
@@ -989,6 +1045,7 @@ async def admin_categorias_post(request: Request, tid: int):
     if form.get("activar"):
         slugs = [str(s) for s in form.getlist("cats")]
         categories.save_enabled(tid, slugs)
+        categories.save_super(tid, bool(form.get("super")))
         _auto_publicar(tid)
         return _ok(f"/admin/torneo/{tid}/categorias",
                    f"Clasificaciones por categoría activadas: {len(slugs)}.")

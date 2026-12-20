@@ -15,17 +15,19 @@ AGE_LIMITS = [("sub-8", 8, "Sub-8"), ("sub-10", 10, "Sub-10"), ("sub-12", 12, "S
               ("sub-14", 14, "Sub-14"), ("sub-16", 16, "Sub-16"), ("sub-18", 18, "Sub-18")]
 
 FILTERS: list[dict] = (
-    [{"slug": s, "label": lab, "group": "Edad"} for s, _, lab in AGE_LIMITS]
-    + [
-        {"slug": "veterano-50", "label": "Veteranos +50", "group": "Veteranía"},
-        {"slug": "veterano-65", "label": "Veteranos +65", "group": "Veteranía"},
-        {"slug": "femenino", "label": "Femenino", "group": "Sexo"},
+    [  # las de Elo van primero (por encima de las de sub-edad)
         {"slug": "sub-2000", "label": "Elo sub-2000", "group": "Elo"},
         {"slug": "sub-1800", "label": "Elo sub-1800", "group": "Elo"},
         {"slug": "sub-1600", "label": "Elo sub-1600", "group": "Elo"},
         {"slug": "2000+", "label": "Elo 2000 o más", "group": "Elo"},
         {"slug": "2200+", "label": "Elo 2200 o más", "group": "Elo"},
         {"slug": "sin-elo", "label": "Sin Elo", "group": "Elo"},
+    ]
+    + [{"slug": s, "label": lab, "group": "Edad"} for s, _, lab in AGE_LIMITS]
+    + [
+        {"slug": "veterano-50", "label": "Veteranos +50", "group": "Veteranía"},
+        {"slug": "veterano-65", "label": "Veteranos +65", "group": "Veteranía"},
+        {"slug": "femenino", "label": "Femenino", "group": "Sexo"},
     ]
 )
 
@@ -40,7 +42,8 @@ CUSTOM_KINDS = {
 }
 
 # categorías incorporadas que se ofrecen por defecto como clasificaciones del torneo
-DEFAULT_ENABLED = ["sub-8", "sub-10", "sub-12", "sub-14", "sub-16", "sub-18",
+DEFAULT_ENABLED = ["sub-2000", "sub-1800", "sub-1600", "sin-elo",
+                   "sub-8", "sub-10", "sub-12", "sub-14", "sub-16", "sub-18",
                    "veterano-50", "veterano-65", "femenino"]
 
 
@@ -61,6 +64,24 @@ def load_enabled(tid: int | None) -> list[str]:
         return list(DEFAULT_ENABLED)
     valid = {f["slug"] for f in FILTERS}
     return [s for s in data if isinstance(s, str) and s in valid]
+
+
+def load_super(tid: int | None) -> bool:
+    """¿Se permite subir a los podios de categorías superiores? (acumulativo; por defecto sí)."""
+    if not tid:
+        return True
+    try:
+        from . import db
+
+        return db.get_setting(f"cats_super_{int(tid)}", "1") != "0"
+    except Exception:
+        return True
+
+
+def save_super(tid: int, activo: bool) -> None:
+    from . import db
+
+    db.set_setting(f"cats_super_{int(tid)}", "1" if activo else "0")
 
 
 def save_enabled(tid: int, slugs: list[str]) -> None:
@@ -243,12 +264,24 @@ def matches(entry: dict, slug: str, season: int | None = None, custom: list[dict
         return a is not None and a >= 50
     if slug == "veterano-65":
         return a is not None and a >= 65
+    super_podios = load_super(entry.get("tournament_id"))
     if slug.startswith("sub-") and slug.split("-")[1].isdigit():
         limit = int(slug.split("-")[1])
         if limit <= 18:  # categoría de edad
-            return a is not None and a < limit
+            if a is None:
+                return False
+            if super_podios:
+                return a < limit  # acumulativo: un sub-12 entra también en sub-14/16/18
+            return age_group(entry, season) == slug  # solo su propia categoría
         # tramo de Elo: sub-2000, etc.
-        return 0 < r < limit
+        if super_podios:
+            return 0 < r < limit
+        inferiores = sorted(int(f["slug"].split("-")[1]) for f in FILTERS
+                            if f["group"] == "Elo" and f["slug"].startswith("sub-")
+                            and f["slug"].split("-")[1].isdigit())
+        idx = inferiores.index(limit) if limit in inferiores else -1
+        minimo = inferiores[idx - 1] if idx > 0 else 0
+        return minimo <= r < limit if r > 0 else False
     if slug.endswith("+"):
         try:
             limit = int(slug[:-1])
